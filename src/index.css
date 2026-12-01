@@ -11,15 +11,17 @@
   --gold: #b8923a;
   --gold-bright: #e3c77a;
   --petal: #f9c9da;
-  --serif: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
-  --editorial: 'Cormorant Garamond', Georgia, serif;
+  --serif: 'Playfair Display', Georgia, serif;
+  --editorial: 'Playfair Display', Georgia, serif;
   --script: 'Great Vibes', cursive;
-  --sans: 'Montserrat', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --sans: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -30,9 +32,32 @@
       radial-gradient(circle at 92% 30%, var(--pink-soft) 0, transparent 34%),
       radial-gradient(circle at 15% 80%, var(--pink-soft) 0, transparent 36%);
     color: var(--ink);
+    overflow-x: clip;
+    overscroll-behavior-y: none;
   }
 
-  h1, h2, h3, h4, .font-serif {
+  /* iOS hace zoom automático al enfocar inputs de menos de 16px */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #servicios {
+    scroll-margin-top: 84px;
+  }
+
+  h1, h2, h3, h4, .font-serif, .font-display {
     font-family: var(--serif);
   }
 
@@ -81,14 +106,47 @@
 
 /* Medallón circular de servicio */
 .bj-medallion {
-  width: 84px;
-  height: 84px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   background: radial-gradient(circle, var(--pink-soft), var(--bg-soft));
   border: 2px solid var(--gold-bright);
   display: grid;
   place-items: center;
   color: var(--ink);
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .bj-medallion {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+/* Oculta la barra de scroll en carruseles táctiles */
+.bj-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.bj-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Espacio inferior para la navegación fija + notch de iPhone */
+.bj-bottom-safe {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bj-nav-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 1024px) {
+  .bj-bottom-safe {
+    padding-bottom: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

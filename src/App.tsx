@@ -10,17 +10,20 @@ import { MyBookingsView } from './components/MyBookingsView';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { Appointment, CustomDesign, GiftCard, NailCatalogStyle } from './types';
 import { NAIL_STYLES_CATALOG } from './data/mockData';
-import { apiService } from './data/api';
+import { apiService, normalizeWhatsAppDigits } from './data/api';
+
+const DEFAULT_WHATSAPP = '34614118598';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>(() => {
     const requestedView = new URLSearchParams(window.location.search).get('view');
     return ['booking', 'mybookings', 'admin'].includes(requestedView || '') ? requestedView! : 'home';
   });
+  const [bookingServiceId, setBookingServiceId] = useState<string>('');
+  const [whatsappDigits, setWhatsappDigits] = useState<string>(DEFAULT_WHATSAPP);
   // Citas y diseños: persistidos en SQLite a través de la API (server.js)
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [customDesigns, setCustomDesigns] = useState<CustomDesign[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
 
   const [catalogStyles, setCatalogStyles] = useState<NailCatalogStyle[]>(() => {
     const saved = localStorage.getItem('bjbeauty_catalog_styles');
@@ -38,20 +41,13 @@ export default function App() {
     return [];
   });
 
-  // Carga inicial de citas y diseños desde la base de datos (API -> server.js -> SQLite)
   useEffect(() => {
     let cancelled = false;
-    const loadData = async () => {
-      const [appts, designs] = await Promise.all([
-        apiService.getAppointments(),
-        apiService.getDesigns()
-      ]);
-      if (cancelled) return;
-      setAppointments(Array.isArray(appts) ? appts : []);
-      setCustomDesigns(Array.isArray(designs) ? designs : []);
-      setIsLoadingData(false);
-    };
-    loadData();
+    apiService.getConfig().then((cfg) => {
+      if (!cancelled && cfg?.whatsapp) {
+        setWhatsappDigits(normalizeWhatsAppDigits(cfg.whatsapp, DEFAULT_WHATSAPP));
+      }
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -62,6 +58,11 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('bjbeauty_giftcards', JSON.stringify(giftCards));
   }, [giftCards]);
+
+  // Cada cambio de vista en móvil debe empezar arriba (la app anterior conservaba el scroll).
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
 
   const handleAddBooking = async (appt: Appointment) => {
     const result = await apiService.createAppointment(appt);
@@ -98,15 +99,30 @@ export default function App() {
     }
   };
 
+  const handleSelectTab = (tab: string) => {
+    if (tab === 'booking') setBookingServiceId('');
+    setActiveTab(tab);
+  };
+
+  const handleBookService = (serviceId?: string) => {
+    setBookingServiceId(serviceId || '');
+    setActiveTab('booking');
+  };
+
+  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+    'Hola, quiero pedir cita en BJ Beauty'
+  )}`;
+
   const activeBookingCount = appointments.filter(a => a.status === 'Confirmada').length;
 
   return (
-    <div className="min-h-screen bg-transparent text-[#14101A] flex flex-col font-sans">
+    <div className="flex min-h-screen flex-col bg-transparent font-sans text-[#14101A]">
       {/* Top Navbar */}
       <Navbar 
         activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
+        setActiveTab={handleSelectTab} 
         bookingCount={activeBookingCount} 
+        whatsappUrl={whatsappUrl}
       />
 
       {/* Main View Switcher */}
@@ -121,14 +137,18 @@ export default function App() {
           >
         {activeTab === 'home' && (
           <HomeView 
-            setActiveTab={setActiveTab} 
+            setActiveTab={handleSelectTab} 
+            onBookService={handleBookService}
           />
         )}
         {activeTab === 'booking' && (
-          <BookingRequest setActiveTab={setActiveTab} />
+          <BookingRequest
+            setActiveTab={handleSelectTab}
+            initialServiceId={bookingServiceId}
+          />
         )}
         {activeTab === 'mybookings' && (
-          <MyBookingsView setActiveTab={setActiveTab} />
+          <MyBookingsView setActiveTab={handleSelectTab} />
         )}
         {activeTab === 'admin' && (
           <AdminPanel 
@@ -151,11 +171,12 @@ export default function App() {
       {/* Mobile Bottom Navigation */}
       <BottomNav 
         activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
+        setActiveTab={handleSelectTab} 
+        whatsappUrl={whatsappUrl}
+        bookingCount={activeBookingCount}
       />
 
-      <WhatsAppButton />
+      <WhatsAppButton whatsappUrl={whatsappUrl} />
     </div>
   );
 }
-

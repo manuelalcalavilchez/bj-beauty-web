@@ -54,7 +54,7 @@ export const BJLogo: React.FC<BJLogoProps> = ({ variant = 'full', className = ''
             {renderBeautyIcon(activeLogo, 'w-6 h-5', 'crown')}
           </span>
         )}
-        <span className="font-serif text-lg font-bold tracking-tight text-[#14101A]">BJ Beauty</span>
+        <span className="font-serif text-[17px] font-bold tracking-tight text-[#14101A] sm:text-lg">BJ Beauty</span>
       </span>
     );
   }
@@ -62,7 +62,7 @@ export const BJLogo: React.FC<BJLogoProps> = ({ variant = 'full', className = ''
   if (customImage) {
     return (
       <div className={`inline-flex flex-col items-center select-none ${className}`}>
-        <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full border-2 border-[#E3C77A] bg-white/85 p-3 shadow-[0_8px_28px_rgba(224,64,127,0.12)] flex items-center justify-center overflow-hidden mb-3">
+        <div className="w-32 h-32 sm:w-48 sm:h-48 rounded-full border-2 border-[#E3C77A] bg-white/85 p-3 shadow-[0_8px_28px_rgba(224,64,127,0.12)] flex items-center justify-center overflow-hidden mb-3">
           <img
             src={activeLogo}
             alt="Logo BJ Beauty"
@@ -81,13 +81,13 @@ export const BJLogo: React.FC<BJLogoProps> = ({ variant = 'full', className = ''
     <div className={`inline-flex flex-col items-center select-none ${className}`}>
       <div className="relative flex flex-col items-center">
         <div className="text-[#B8923A] -mb-1 flex items-center justify-center">
-          {renderBeautyIcon(activeLogo, activeLogo === 'crown' ? 'w-16 sm:w-20 h-auto' : 'w-12 h-12 sm:w-14 sm:h-14', 'crown')}
+          {renderBeautyIcon(activeLogo, activeLogo === 'crown' ? 'w-12 sm:w-20 h-auto' : 'w-10 h-10 sm:w-14 sm:h-14', 'crown')}
         </div>
 
         <div className="relative px-8 pt-1 pb-2">
           <svg
             viewBox="0 0 240 160"
-            className="w-48 sm:w-56 h-auto overflow-visible"
+            className="w-40 sm:w-56 h-auto overflow-visible"
             role="img"
             aria-label="Monograma BJ Beauty"
           >
@@ -129,7 +129,7 @@ export const BJLogo: React.FC<BJLogoProps> = ({ variant = 'full', className = ''
         </div>
       </div>
 
-      <span className="font-serif text-lg sm:text-2xl font-semibold uppercase tracking-[0.48em] -mr-[0.48em] text-[#14101A]">
+      <span className="font-serif text-base sm:text-2xl font-semibold uppercase tracking-[0.42em] -mr-[0.42em] text-[#14101A]">
         BEAUTY
       </span>
     </div>

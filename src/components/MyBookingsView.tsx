@@ -51,32 +51,32 @@ export const MyBookingsView: React.FC<{ setActiveTab: (tab: string) => void }> =
   };
 
   return (
-    <div className="min-h-screen bg-[#FDEEF3] pb-24 px-4 py-10">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="bj-bottom-safe px-4 py-6 sm:py-10">
+      <div className="mx-auto max-w-4xl space-y-6 sm:space-y-8">
         <header>
-          <span className="text-xs font-bold uppercase tracking-widest text-[#B8923A]">Portal de Cliente</span>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#2B0F1E] mt-2">Mis Citas</h1>
-          <p className="text-neutral-600 mt-2">Consulta tus reservas con el localizador y el teléfono facilitado al reservar.</p>
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B8923A]">Portal de cliente</span>
+          <h1 className="mt-1 font-serif text-[clamp(26px,7vw,38px)] font-bold leading-tight text-[#2B0F1E]">Mis citas</h1>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-[#5D4A57]">Consulta tus reservas con el localizador y el teléfono que facilitaste al reservar.</p>
         </header>
-        <form onSubmit={lookup} className="bg-white rounded-3xl border border-[#E0407F]/25 p-6 sm:p-8 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 text-[#2B0F1E] font-semibold"><Lock className="w-4 h-4 text-[#B8923A]"/> Verifica tu reserva</div>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <label className="text-xs font-semibold text-[#2B0F1E] space-y-2">Localizador
-              <input required value={locator} onChange={e => setLocator(e.target.value.toUpperCase())} placeholder="LGN-4821" className="w-full px-4 py-3 border border-neutral-300 rounded-xl text-sm"/>
+        <form onSubmit={lookup} className="space-y-4 rounded-3xl border border-[#E0407F]/25 bg-white p-4 shadow-sm sm:p-8">
+          <div className="flex items-center gap-2 font-semibold text-[#2B0F1E]"><Lock className="h-4 w-4 text-[#B8923A]"/> Verifica tu reserva</div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-[12px] font-semibold uppercase tracking-wider text-[#5D4A57]">Localizador
+              <input required value={locator} onChange={e => setLocator(e.target.value.toUpperCase())} placeholder="LGN-4821" autoCapitalize="characters" autoComplete="off" className="mt-1.5 min-h-12 w-full rounded-xl border border-[#E3C77A]/70 px-4 text-[16px] focus:border-[#E0407F] focus:outline-none focus:ring-2 focus:ring-[#E0407F]/30"/>
             </label>
-            <label className="text-xs font-semibold text-[#2B0F1E] space-y-2">Teléfono completo
-              <input required type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Teléfono usado al reservar" className="w-full px-4 py-3 border border-neutral-300 rounded-xl text-sm"/>
+            <label className="block text-[12px] font-semibold uppercase tracking-wider text-[#5D4A57]">Teléfono completo
+              <input required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Teléfono usado al reservar" className="mt-1.5 min-h-12 w-full rounded-xl border border-[#E3C77A]/70 px-4 text-[16px] focus:border-[#E0407F] focus:outline-none focus:ring-2 focus:ring-[#E0407F]/30"/>
             </label>
           </div>
-          <button disabled={loading} className="px-6 py-3 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold uppercase tracking-wider disabled:opacity-60 flex items-center gap-2">
-            {loading ? <Loader2 className="w-4 h-4 animate-spin"/> : <Search className="w-4 h-4"/>} Consultar mis citas
+          <button disabled={loading} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2B0F1E] text-[12px] font-bold uppercase tracking-wider text-white disabled:opacity-60 sm:w-auto sm:px-6">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin"/> : <Search className="h-4 w-4"/>} Consultar mis citas
           </button>
-          <p className="text-[11px] text-neutral-500">Solo se muestran reservas cuyo localizador y teléfono coinciden.</p>
+          <p className="text-[11.5px] text-[#6B5865]">Solo se muestran reservas cuyo localizador y teléfono coinciden.</p>
         </form>
         {error && <div role="alert" className="p-4 rounded-xl bg-rose-50 text-rose-700 text-sm flex gap-2"><AlertCircle className="w-4 h-4 shrink-0"/>{error}</div>}
         {notice && <div role="status" className="p-4 rounded-xl bg-[#E0407F]/15 text-[#2B0F1E] text-sm">{notice}</div>}
         {appointments.length > 0 && <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold text-[#2B0F1E]">Tus reservas</h2>
+          <h2 className="font-serif text-2xl font-bold text-[#2B0F1E]">Tus reservas</h2>
           {appointments.map(appt => {
             const latest = appt.cancellationRequests?.[0];
             return <article key={appt.id} className="bg-white rounded-3xl border border-[#E0407F]/30 p-6 shadow-sm space-y-4">
@@ -101,18 +101,18 @@ export const MyBookingsView: React.FC<{ setActiveTab: (tab: string) => void }> =
               <div className="border-t border-neutral-100 pt-4 space-y-3">
                 {appt.status === 'Confirmada' && latest?.status !== 'Pendiente' && <div className="space-y-2">
                   <label className="block text-xs font-semibold text-[#2B0F1E]">Motivo (opcional)
-                    <textarea rows={2} maxLength={500} value={reasonById[appt.id] || ''} onChange={e => setReasonById(prev => ({...prev, [appt.id]: e.target.value}))} className="mt-1 w-full px-3 py-2 border border-neutral-300 rounded-xl text-sm" placeholder="Cuéntanos brevemente el motivo…"/>
+                    <textarea rows={2} maxLength={500} value={reasonById[appt.id] || ''} onChange={e => setReasonById(prev => ({...prev, [appt.id]: e.target.value}))} className="mt-1 w-full min-h-16 rounded-xl border border-[#E3C77A]/70 px-3 py-2 text-[16px] focus:border-[#E0407F] focus:outline-none focus:ring-2 focus:ring-[#E0407F]/30" placeholder="Cuéntanos brevemente el motivo…"/>
                   </label>
-                  <button type="button" onClick={() => requestCancellation(appt)} disabled={requestingId === appt.id} className="px-4 py-2 bg-rose-50 text-rose-700 rounded-xl text-xs font-bold disabled:opacity-60 flex items-center gap-2">
+                  <button type="button" onClick={() => requestCancellation(appt)} disabled={requestingId === appt.id} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 text-[12px] font-bold text-rose-700 disabled:opacity-60 sm:w-auto sm:px-4">
                     {requestingId === appt.id ? <Loader2 className="w-4 h-4 animate-spin"/> : <XCircle className="w-4 h-4"/>} Solicitar cancelación
                   </button>
                 </div>}
-                <button type="button" onClick={() => downloadCalendar(appt)} className="px-4 py-2 bg-[#2B0F1E] text-white rounded-xl text-xs font-semibold flex items-center gap-2"><CalendarPlus className="w-4 h-4"/> Añadir al calendario</button>
+                <button type="button" onClick={() => downloadCalendar(appt)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2B0F1E] text-[12px] font-semibold text-white sm:w-auto sm:px-4"><CalendarPlus className="w-4 h-4"/> Añadir al calendario</button>
               </div>
             </article>;
           })}
         </section>}
-        <div className="text-center"><button type="button" onClick={() => setActiveTab('booking')} className="text-sm font-semibold text-[#A32A5F] hover:underline">Solicitar una nueva cita</button></div>
+        <div className="text-center"><button type="button" onClick={() => setActiveTab('booking')} className="inline-flex min-h-11 items-center px-4 text-sm font-semibold text-[#A32A5F] underline underline-offset-4">Solicitar una nueva cita</button></div>
       </div>
     </div>
   );

@@ -8,14 +8,14 @@ export const STAFF_UNAUTHORIZED_EVENT = 'bjbeauty:staff-unauthorized';
 export const CONFIG_UPDATED_EVENT = 'bjbeauty:config-updated';
 export const SERVICES_UPDATED_EVENT = 'bjbeauty:services-updated';
 
-export const normalizeWhatsAppDigits = (raw?: string, fallback = '34611296406'): string => {
+export const normalizeWhatsAppDigits = (raw?: string, fallback = '34614118598'): string => {
   const digits = String(raw || '').replace(/\D/g, '');
   if (!digits) return fallback;
   if (digits.length === 9 && /^[6789]/.test(digits)) return `34${digits}`;
   return digits;
 };
 
-export const formatPhoneDisplay = (raw?: string, fallback = '611 296 406'): string => {
+export const formatPhoneDisplay = (raw?: string, fallback = '614 118 598'): string => {
   const digits = String(raw || '').replace(/\D/g, '');
   if (!digits) return fallback;
   const local = digits.startsWith('34') && digits.length === 11 ? digits.slice(2) : digits;
@@ -49,6 +49,9 @@ export interface SiteContentResponse {
   defaults: Record<string, string>;
   updatedAt: string | null;
 }
+
+let configCache: { at: number; data: any } | null = null;
+let configInflight: Promise<any> | null = null;
 
 export const apiService = {
   // STAFF
@@ -283,12 +286,36 @@ export const apiService = {
   },
 
   // CONFIGURACIÓN
-  async getConfig() {
+  // La config se pide desde varios componentes (logo, hero, footer, cookies…).
+  // En móvil cada petición extra pesa: cacheamos la respuesta y compartimos la petición en curso.
+  async getConfig(force = false) {
+    if (!force && configCache && Date.now() - configCache.at < 60_000) {
+      return configCache.data;
+    }
+    if (!force && configInflight) return configInflight;
+    configInflight = (async () => {
+      try {
+        const res = await apiFetch(`${API_BASE}/config`);
+        const data = await res.json();
+        configCache = { at: Date.now(), data };
+        return data;
+      } catch (err) {
+        console.error('Error fetching config:', err);
+        return {};
+      } finally {
+        configInflight = null;
+      }
+    })();
+    return configInflight;
+  },
+
+  // Config completa para Staff (incluye datos legales y textos privados).
+  async getStaffConfig() {
     try {
-      const res = await apiFetch(`${API_BASE}/config`);
-      return res.json();
+      const res = await apiFetch(`${API_BASE}/staff/config`);
+      return res.ok ? await res.json() : {};
     } catch (err) {
-      console.error('Error fetching config:', err);
+      console.error('Error fetching staff config:', err);
       return {};
     }
   },
@@ -302,6 +329,7 @@ export const apiService = {
       });
       const data = await res.json();
       if (data?.success) {
+        configCache = null;
         window.dispatchEvent(new Event(CONFIG_UPDATED_EVENT));
       }
       return data;
