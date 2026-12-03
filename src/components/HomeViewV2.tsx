@@ -213,19 +213,19 @@ export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookServic
   return (
     <div className="text-[#14101A]">
       {/* Hero */}
-      <section className="mx-auto max-w-5xl px-4 pb-7 pt-4 text-center sm:px-5 sm:pb-10 sm:pt-10">
+      <section className="mx-auto max-w-7xl px-4 pb-8 pt-5 text-center sm:px-6 sm:pb-12 sm:pt-10 lg:px-10 lg:pb-16">
         <BJLogo variant="full" className="mx-auto text-[#14101A]" />
 
         <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8A6C3B] sm:mt-4 sm:text-xs sm:tracking-[0.3em]">
           {c('hero_kicker')}
         </p>
 
-        <h1 className="mx-auto mt-2 max-w-xl text-balance font-serif text-[clamp(30px,8.4vw,46px)] font-bold leading-[1.1] sm:mt-3">
+        <h1 className="mx-auto mt-2 max-w-3xl text-balance font-serif text-[clamp(32px,5vw,58px)] font-bold leading-[1.08] sm:mt-3">
           {c('hero_title')}{' '}
           <span className="text-[#E0407F]">{c('hero_title_highlight')}</span>
         </h1>
 
-        <p className="mx-auto mt-3 max-w-sm text-[13.5px] leading-relaxed text-[#5D4A57] sm:mt-4 sm:max-w-md sm:text-[15px]">
+        <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-[#5D4A57] sm:mt-4 sm:max-w-2xl sm:text-[15px]">
           {c('hero_subtitle')}
         </p>
 
@@ -272,7 +272,7 @@ export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookServic
         </div>
       </section>
 
-      {offers.length > 0 && <section aria-label="Ofertas vigentes" className="mx-auto max-w-5xl px-4 pb-8 sm:px-5 sm:pb-12">
+      {offers.length > 0 && <section aria-label="Ofertas vigentes" className="mx-auto max-w-7xl px-4 pb-8 sm:px-5 sm:pb-12">
         <div className="rounded-[2rem] border border-[#E8C9D5] bg-gradient-to-br from-white via-[#FFF7FA] to-[#FDEEF3] p-5 sm:p-7 shadow-sm">
           <div className="mb-4 text-center"><p className="text-[10px] font-bold uppercase tracking-[.24em] text-[#B8923A]">Solo por tiempo limitado</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-[#2B0F1E]">Ofertas especiales</h2></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{offers.map(offer => <article key={offer.id} className="rounded-2xl border border-pink-100 bg-white p-4"><div className="flex items-start justify-between gap-2"><span className="rounded-full bg-[#FDEEF3] px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#A32A5F]">{offer.badge || 'Oferta'}</span>{offer.discountValue && <strong className="text-sm text-[#E0407F]">{offer.discountValue}</strong>}</div><h3 className="mt-3 font-serif text-xl font-bold text-[#2B0F1E]">{offer.title}</h3>{offer.description && <p className="mt-1 text-xs leading-relaxed text-[#5D4A57]">{offer.description}</p>}{offer.endDate && <p className="mt-3 text-[10px] text-neutral-400">Válida hasta {new Date(`${offer.endDate}T12:00:00`).toLocaleDateString('es-ES')}</p>}<button onClick={()=>book()} className="mt-4 min-h-10 w-full rounded-full bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white hover:bg-[#A32A5F]">Consultar / solicitar cita</button></article>)}</div>
