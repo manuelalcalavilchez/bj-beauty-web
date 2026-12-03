@@ -376,15 +376,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // Normaliza iconos personalizados a WebP de 512 px para ahorrar SQLite y ancho de banda móvil.
   const readIconFile = (file: File | undefined, onLoad: (dataUrl: string) => void) => {
     if (!file) return;
-    if (file.size > 1500000) {
-      alert('La imagen del icono no debe superar 1,5 MB.');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      alert('Usa una imagen PNG, JPG o WebP.');
+      return;
+    }
+    if (file.size > 5000000) {
+      alert('La imagen original no debe superar 5 MB.');
       return;
     }
     const reader = new FileReader();
+    reader.onerror = () => alert('No se pudo leer la imagen. Prueba con otro archivo.');
     reader.onload = () => {
-      if (typeof reader.result === 'string') onLoad(reader.result);
+      if (typeof reader.result !== 'string') return;
+      const image = new Image();
+      image.onerror = () => alert('El archivo no contiene una imagen válida.');
+      image.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        if (!context) { alert('No se pudo procesar la imagen en este dispositivo.'); return; }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const webp = canvas.toDataURL('image/webp', 0.82);
+        onLoad(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'));
+      };
+      image.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
@@ -899,7 +919,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             {/* ICONOS DEL LOGO Y DE LOS SERVICIOS */}
-            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-8 space-y-8">
+            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
               <div>
                 <h2 className="font-display text-2xl font-bold text-[#2B0F1E]">Iconos de la Web (Logo y Servicios)</h2>
                 <p className="text-xs text-neutral-500 mt-1">
@@ -908,7 +928,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Selector de icono / imagen del Logo */}
-              <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-center p-5 rounded-2xl bg-[#FFF7FA] border border-[#E3C77A]/60">
+              <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 sm:gap-6 items-center p-3 sm:p-5 rounded-2xl bg-[#FFF7FA] border border-[#E3C77A]/60">
                 <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-[#E3C77A]/50">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-2">Vista previa Logo</span>
                   <div className="scale-75 origin-center">
@@ -924,7 +944,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <span>Subir imagen propia</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp"
                         className="hidden"
                         onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingConfig({ ...editingConfig, logo: url }))}
                       />
@@ -1011,19 +1031,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <p className="text-[11px] text-neutral-500">Categoría: {svc.category || 'general'}</p>
                               </div>
                             </div>
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
+                            <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
                               <Upload className="w-3.5 h-3.5 text-[#E0407F]" />
-                              <span>Subir icono propio</span>
+                              <span>Subir icono personalizado</span>
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/png,image/jpeg,image/webp"
                                 className="hidden"
                                 onChange={(e) => readIconFile(e.target.files?.[0], (url) => handleQuickServiceIconChange(svc, url))}
                               />
                             </label>
                           </div>
 
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                             {SERVICE_ICON_OPTIONS.map((opt) => {
                               const isSelected = currentIcon === opt.id || (!currentIcon && renderBeautyIcon('', '', svc.category) && opt.id === (svc.category === 'manicura' ? 'manicure' : svc.category === 'pedicura' ? 'pedicure' : svc.category === 'cejas' ? 'brows' : 'sparkles'));
                               return (
@@ -1032,7 +1052,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   title={opt.label}
                                   onClick={() => handleQuickServiceIconChange(svc, opt.id)}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors ${
+                                  className={`flex min-h-12 items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs font-medium transition-colors ${
                                     isSelected
                                       ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A] font-semibold'
                                       : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A]'
@@ -1041,7 +1061,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <span className="w-4 h-4 flex items-center justify-center">
                                     {renderBeautyIcon(opt.id, 'w-4 h-4')}
                                   </span>
-                                  <span>{opt.label}</span>
+                                  <span className="leading-tight">{opt.label}</span>
                                 </button>
                               );
                             })}
@@ -1209,7 +1229,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     onChange={handlePhotoUpload}
                     className="hidden"
                   />
@@ -1316,7 +1336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <span>Subir imagen</span>
                                     <input
                                       type="file"
-                                      accept="image/*"
+                                      accept="image/png,image/jpeg,image/webp"
                                       className="hidden"
                                       onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingService({ ...editingService, icon: url }))}
                                     />
