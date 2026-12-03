@@ -1288,6 +1288,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 rows={3}
                                 className="px-3 py-2 border border-neutral-300 rounded-lg text-xs w-full min-w-56"
                               />
+                              <div className="grid grid-cols-2 gap-2">
+                                <label className="text-[10px] font-semibold text-neutral-600">Categoría
+                                  <select value={editingService.category || 'diseno_personalizado'} onChange={(e) => setEditingService({ ...editingService, category: e.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-2 py-2 text-xs">
+                                    <option value="cejas">Cejas y pestañas</option>
+                                    <option value="manicura">Manicura</option>
+                                    <option value="pedicura">Pedicura</option>
+                                    <option value="diseno_personalizado">Diseño personalizado</option>
+                                    <option value="tratamientos">Tratamientos</option>
+                                    <option value="maquillaje">Maquillaje</option>
+                                    <option value="spa">Spa y bienestar</option>
+                                  </select>
+                                </label>
+                                <label className="text-[10px] font-semibold text-neutral-600">Orden en la web
+                                  <input type="number" min="0" value={editingService.sortOrder ?? 0} onChange={(e) => setEditingService({ ...editingService, sortOrder: Number(e.target.value) || 0 })} className="mt-1 w-full rounded-lg border border-neutral-300 px-2 py-2 text-xs" />
+                                </label>
+                              </div>
+                              <label className="flex items-center gap-2 text-[11px] font-medium text-neutral-600">
+                                <input type="checkbox" checked={Boolean(editingService.featured)} onChange={(e) => setEditingService({ ...editingService, featured: e.target.checked })} />
+                                Marcar como destacado
+                              </label>
                               <div className="p-2.5 rounded-xl bg-[#FFF7FA] border border-[#E3C77A]/60 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#2B0F1E] uppercase">Icono del servicio</span>
@@ -1302,7 +1322,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     />
                                   </label>
                                 </div>
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="mb-2 flex items-center gap-3 rounded-xl border border-[#E3C77A]/60 bg-white p-3">
+                                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FDEEF3] text-[#A32A5F]">
+                                    {renderBeautyIcon(editingService.icon, 'w-7 h-7', editingService.category)}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Vista previa</p>
+                                    <p className="truncate text-xs font-semibold text-[#2B0F1E]">
+                                      {SERVICE_ICON_OPTIONS.find(opt => opt.id === editingService.icon)?.label || (isCustomIconImage(editingService.icon) ? 'Imagen personalizada' : 'Icono automático')}
+                                    </p>
+                                  </div>
+                                  <button type="button" onClick={() => setEditingService({ ...editingService, icon: '' })} className="ml-auto rounded-lg px-2 py-1 text-[10px] font-semibold text-neutral-500 hover:bg-neutral-100">Por categoría</button>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                   {SERVICE_ICON_OPTIONS.map((opt) => {
                                     const active = (editingService.icon || '') === opt.id;
                                     return (
@@ -1310,14 +1342,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         key={opt.id}
                                         type="button"
                                         title={opt.label}
+                                        aria-pressed={active}
                                         onClick={() => setEditingService({ ...editingService, icon: opt.id })}
-                                        className={`p-1.5 rounded-lg border transition-colors ${
-                                          active
-                                            ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A]'
-                                            : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A]'
-                                        }`}
+                                        className={`flex min-h-[58px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${active ? 'border-[#E0407F] bg-[#FDEEF3] text-[#2B0F1E] ring-1 ring-[#E0407F]/30' : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A] hover:bg-[#FFF7FA]'}`}
                                       >
-                                        {renderBeautyIcon(opt.id, 'w-4 h-4')}
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDEEF3] text-[#A32A5F]">
+                                          {renderBeautyIcon(opt.id, 'w-5 h-5')}
+                                        </span>
+                                        <span className="text-[10px] font-semibold leading-tight">{opt.label}</span>
                                       </button>
                                     );
                                   })}
@@ -1425,7 +1457,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {specialists.map(spec => (
                 <div key={spec.id} className="bg-white rounded-2xl border border-[#E0407F]/30 p-6 space-y-4">
-                  <div className="text-4xl text-center mb-3">{spec.photo}</div>
+                  <div className="flex h-20 items-center justify-center text-4xl text-center mb-3">
+                    {String(spec.photo || '').startsWith('data:image/') || /^https?:\/\//i.test(String(spec.photo || ''))
+                      ? <img src={spec.photo} alt="" className="h-20 w-20 rounded-full border border-[#E3C77A] object-cover" />
+                      : <span>{spec.photo || '💅'}</span>}
+                  </div>
                   {editingSpecialist?.id === spec.id ? (
                     <div className="space-y-3">
                       <input
@@ -1440,6 +1476,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={editingSpecialist.role}
                         onChange={(e) => setEditingSpecialist({...editingSpecialist, role: e.target.value})}
                         placeholder="Cargo"
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={editingSpecialist.photo || ''}
+                        onChange={(e) => setEditingSpecialist({ ...editingSpecialist, photo: e.target.value })}
+                        placeholder="Emoji o URL de la foto"
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
+                      />
+                      <textarea
+                        value={editingSpecialist.description || ''}
+                        onChange={(e) => setEditingSpecialist({ ...editingSpecialist, description: e.target.value })}
+                        placeholder="Descripción que se mostrará en el perfil"
+                        rows={3}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
                       />
                       <div className="flex gap-2">
@@ -1470,21 +1520,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <p className="text-xs text-neutral-500 text-center">{spec.role}</p>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          onClick={() => setEditingSpecialist(spec)}
-                          className="flex-1 px-3 py-2 bg-neutral-100 text-[#2B0F1E] rounded-lg text-xs font-bold hover:bg-neutral-200"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const deleted = await apiService.deleteSpecialist(spec.id);
-                            if (deleted?.success) setSpecialists(prev => prev.filter(s => s.id !== spec.id));
-                          }}
-                          className="flex-1 px-3 py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-200"
-                        >
-                          Eliminar
-                        </button>
+                        {spec.id === 'any' ? (
+                          <p className="w-full rounded-lg bg-neutral-50 px-3 py-2 text-center text-[10px] text-neutral-500">
+                            Especialista del sistema: mantiene activa la asignación automática de citas.
+                          </p>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setEditingSpecialist(spec)}
+                              className="flex-1 px-3 py-2 bg-neutral-100 text-[#2B0F1E] rounded-lg text-xs font-bold hover:bg-neutral-200"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm('¿Desactivar esta especialista? Las citas existentes se conservarán.')) return;
+                                const deleted = await apiService.deleteSpecialist(spec.id);
+                                if (deleted?.success) setSpecialists(prev => prev.filter(s => s.id !== spec.id));
+                              }}
+                              className="flex-1 px-3 py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-200"
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
                       </div>
                     </>
                   )}
