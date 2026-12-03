@@ -60,7 +60,7 @@ const DEFAULT_CONTENT: Record<string, string> = {
   closing_subtitle: 'Calidad en cada servicio · Tu belleza, nuestra prioridad',
   closing_cta_booking: 'Solicitar cita',
   closing_cta_whatsapp: 'Escríbenos por WhatsApp',
-  instagram_url: 'https://wa.me/34614118598?text=Hola%2C%20quiero%20pedir%20cita%20en%20BJ%20Beauty',
+  instagram_url: '',
 };
 
 const PILLARS: { icon: React.ComponentType<IconProps>; label: string }[] = [
