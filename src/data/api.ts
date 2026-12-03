@@ -145,6 +145,24 @@ export const apiService = {
     } catch (err) { return { error: 'No se pudo conectar con el servidor.' }; }
   },
 
+  // TAREAS DE CABINA
+  async getStaffTasks() {
+    try { const res = await apiFetch(`${API_BASE}/staff/tasks`); return res.ok ? res.json() : []; }
+    catch (err) { console.error('Error fetching staff tasks:', err); return []; }
+  },
+  async createStaffTask(task: any) {
+    try { const res = await apiFetch(`${API_BASE}/staff/tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(task) }); const data = await res.json(); return res.ok ? data : { error: data.error || 'No se pudo guardar la tarea.' }; }
+    catch (err) { return { error: 'No se pudo conectar con el servidor.' }; }
+  },
+  async updateStaffTask(id: string, data: any) {
+    try { const res = await apiFetch(`${API_BASE}/staff/tasks/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); const result = await res.json(); return res.ok ? result : { error: result.error || 'No se pudo actualizar la tarea.' }; }
+    catch (err) { return { error: 'No se pudo conectar con el servidor.' }; }
+  },
+  async deleteStaffTask(id: string) {
+    try { const res = await apiFetch(`${API_BASE}/staff/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }); return await res.json(); }
+    catch (err) { return { error: 'No se pudo conectar con el servidor.' }; }
+  },
+
   // CITAS
   async getAppointments() {
     try {
@@ -545,3 +563,5 @@ export const apiService = {
     }
   }
 };
+
+[executed on device: easyoanel (d1712518-f8ff-4227-b73a-6617caae72f6)]

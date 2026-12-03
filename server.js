@@ -400,6 +400,15 @@ const initDatabase = async () => {
       await dbRun('ALTER TABLE "' + quotedLegacyName + '" RENAME TO "' + salonTableName + '"');
       console.log('Migrada la tabla de configuración del salón a su nombre UTF-8 correcto.');
     }
+    // Tareas internas de cabina (pedidos, recordatorios y seguimiento).
+    await dbRun(`
+      CREATE TABLE IF NOT EXISTS staff_tasks (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, details TEXT, dueDate TEXT,
+        status TEXT NOT NULL DEFAULT 'Pendiente', createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+      )
+    `);
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_staff_tasks_status_due ON staff_tasks(status, dueDate)');
+
     // Tabla de citas
     await dbRun(`
       CREATE TABLE IF NOT EXISTS appointments (
@@ -775,6 +784,41 @@ app.put('/api/crm/invoices/:id/status', requireStaff, async (req, res) => {
     await dbRun('UPDATE crm_invoices SET status = ?, paidAt = ?, updatedAt = ? WHERE id = ?', [status, status === 'Cobrada' ? now : invoice.paidAt, now, req.params.id]);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// TAREAS DE CABINA
+app.get('/api/staff/tasks', requireStaff, async (req, res) => {
+  try {
+    const tasks = await dbAll("SELECT * FROM staff_tasks ORDER BY CASE status WHEN 'Pendiente' THEN 0 WHEN 'En curso' THEN 1 ELSE 2 END, COALESCE(dueDate, '9999-12-31'), createdAt DESC");
+    res.json(tasks);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/staff/tasks', requireStaff, async (req, res) => {
+  try {
+    const { id, title, details = '', dueDate = '' } = req.body || {};
+    if (!String(title || '').trim()) return res.status(400).json({ error: 'Escribe un título para la tarea.' });
+    const taskId = String(id || `task_${Date.now()}`);
+    const now = new Date().toISOString();
+    await dbRun('INSERT INTO staff_tasks (id, title, details, dueDate, status, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)', [taskId, String(title).trim(), String(details).trim(), String(dueDate), 'Pendiente', now, now]);
+    res.json({ success: true, id: taskId });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/api/staff/tasks/:id', requireStaff, async (req, res) => {
+  try {
+    const { title, details, dueDate, status } = req.body || {};
+    const current = await dbGet('SELECT * FROM staff_tasks WHERE id = ?', [req.params.id]);
+    if (!current) return res.status(404).json({ error: 'Tarea no encontrada.' });
+    const nextStatus = ['Pendiente', 'En curso', 'Completada'].includes(status) ? status : current.status;
+    await dbRun('UPDATE staff_tasks SET title = ?, details = ?, dueDate = ?, status = ?, updatedAt = ? WHERE id = ?', [title === undefined ? current.title : String(title).trim(), details === undefined ? current.details : String(details).trim(), dueDate === undefined ? current.dueDate : String(dueDate), nextStatus, new Date().toISOString(), req.params.id]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/staff/tasks/:id', requireStaff, async (req, res) => {
+  try { await dbRun('DELETE FROM staff_tasks WHERE id = ?', [req.params.id]); res.json({ success: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // CITAS
@@ -1622,3 +1666,5 @@ initDatabase().then(() => {
     console.log('Base de datos SQLite persistente:', dbPath);
   });
 });
+
+[executed on device: easyoanel (d1712518-f8ff-4227-b73a-6617caae72f6)]

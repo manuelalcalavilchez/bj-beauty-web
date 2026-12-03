@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload } from 'lucide-react';
+import { Activity, Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
 import { BJLogo } from './BJLogo';
+import { StaffControlCenter } from './StaffControlCenter';
 import { LOGO_ICON_OPTIONS, SERVICE_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
 
 // La autenticación Staff se valida en el servidor (POST /api/staff/login). Aquí solo se guarda el token de sesión.
@@ -145,7 +146,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
   const [pinLoading, setPinLoading] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('config');
+  const [activeTab, setActiveTab] = useState<'cabina' | 'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('cabina');
   const [selectedTech, setSelectedTech] = useState<string>('all');
   const [selectedDesignModal, setSelectedDesignModal] = useState<CustomDesign | null>(null);
 
@@ -655,6 +656,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Tabs */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-6 sm:mb-8 bg-[#FDEEF3] p-2 rounded-2xl">
           {[
+            { id: 'cabina', label: 'Centro de control', icon: Activity },
             { id: 'config', label: 'Configuración', icon: Settings },
             { id: 'contenidos', label: 'Contenidos', icon: FileText },
             { id: 'galeria', label: 'Galería', icon: Image },
@@ -687,6 +689,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             );
           })}
         </div>
+
+        {/* CENTRO DE CONTROL DE CABINA */}
+        {activeTab === 'cabina' && (
+          <StaffControlCenter
+            appointments={appointments}
+            setAppointments={setAppointments}
+            services={services}
+            specialists={specialists}
+            workingHours={salonConfig.workingHours}
+            onNavigate={(tab) => setActiveTab(tab as any)}
+          />
+        )}
 
         {/* CONFIGURACIÓN */}
         {activeTab === 'config' && (
@@ -2103,3 +2117,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
+
+
+[executed on device: easyoanel (d1712518-f8ff-4227-b73a-6617caae72f6)]
