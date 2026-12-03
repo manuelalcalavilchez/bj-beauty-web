@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Activity, Calendar, Users, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
 import { BJLogo } from './BJLogo';
@@ -728,12 +728,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             dashboardModules={salonConfig.dashboardModules}
             onDashboardModulesChange={async (modules) => {
               const nextConfig = { ...salonConfig, dashboardModules: modules };
+              setSalonConfig(nextConfig);
+              setEditingConfig(prev => ({ ...prev, dashboardModules: modules }));
               const payload = { ...nextConfig, primaryColor: nextConfig.colors.primary, accentColor: nextConfig.colors.accent, backgroundColor: nextConfig.colors.background };
               const saved = await apiService.updateConfig(payload);
-              if (saved?.success) {
-                setSalonConfig(nextConfig);
-                setEditingConfig(prev => ({ ...prev, dashboardModules: modules }));
-              } else {
+              if (!saved?.success) {
                 alert(saved?.error || 'No se pudo guardar la distribución del Centro de control.');
               }
             }}
