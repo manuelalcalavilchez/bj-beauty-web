@@ -1956,14 +1956,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </span>
                             </td>
                             <td className="p-4 text-right space-x-2">
-                              {appt.status !== 'Completada' && (
-                                <button
-                                  onClick={() => updateAppointmentStatus(appt.id, 'Completada')}
-                                  className="px-2.5 py-1 bg-[#2B0F1E] text-[#FDEEF3] rounded text-[11px] font-semibold hover:bg-[#A32A5F]"
-                                >
-                                  Completar
-                                </button>
-                              )}
+                              <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-50 text-emerald-800 text-[11px] font-semibold cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={appt.status === 'Completada'}
+                                  onChange={event => updateAppointmentStatus(appt.id, event.target.checked ? 'Completada' : 'Confirmada')}
+                                  aria-label={`Marcar cita de ${appt.clientName} como realizada`}
+                                  className="h-4 w-4 accent-emerald-600"
+                                />
+                                Realizada
+                              </label>
                               {appt.status !== 'Cancelada' && (
                                 <button
                                   onClick={() => updateAppointmentStatus(appt.id, 'Cancelada')}
