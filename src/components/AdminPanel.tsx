@@ -1283,7 +1283,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               ) : (
                                 <input
                                   id={`content-${field.key}`}
-                                  type={field.key === 'instagram_url' ? 'url' : 'text'}
+                                  type={field.key.endsWith('_url') ? 'url' : 'text'}
                                   maxLength={1000}
                                   value={value}
                                   placeholder={defaultValue}
