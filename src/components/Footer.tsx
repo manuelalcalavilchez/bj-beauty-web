@@ -62,7 +62,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer className="bj-bottom-safe border-t border-[#E3C77A] bg-[#FFF7FA]/85 px-4 pt-10 text-[#4A3945] lg:px-12 lg:pb-10">
-      <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
         <div className="flex flex-col items-center gap-1.5 md:items-start">
           <BJLogo variant="compact" />
           <p className="max-w-xs text-[13px] leading-relaxed text-[#4A3945]">
@@ -102,7 +102,7 @@ export const Footer: React.FC = () => {
         )}
       </div>
 
-      <div className="mx-auto mt-7 flex max-w-5xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]">
+      <div className="mx-auto mt-7 flex max-w-7xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]">
         <LegalAndCookies />
         <p>© 2026 BJ Beauty · Estética y Bienestar · Tu belleza, nuestra pasión</p>
         <p>
