@@ -18,7 +18,6 @@ const CONTENT_SECTIONS: Array<{ title: string; description: string; fields: Arra
       { key: 'hero_title_highlight', label: 'Titular destacado (en rosa)' },
       { key: 'hero_subtitle', label: 'Subtítulo', multiline: true },
       { key: 'hero_cta_booking', label: 'Botón de cita' },
-      { key: 'hero_cta_instagram', label: 'Texto del botón de contacto' }
     ]
   },
   {
@@ -52,11 +51,10 @@ const CONTENT_SECTIONS: Array<{ title: string; description: string; fields: Arra
     ]
   },
   {
-    title: 'Redes sociales',
-    description: 'Botón de contacto (WhatsApp) de la portada.',
+    title: 'Contacto por WhatsApp',
+    description: 'Personaliza el texto del botón de la portada. El número y el destino se toman de Configuración > WhatsApp del agente virtual; no hace falta pegar un enlace.',
     fields: [
-      { key: 'instagram_handle', label: 'Texto del botón de WhatsApp' },
-      { key: 'instagram_url', label: 'Enlace de WhatsApp (https://wa.me/34…)' }
+      { key: 'hero_cta_whatsapp', label: 'Texto del botón de WhatsApp' }
     ]
   }
 ];
@@ -172,6 +170,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [confirmServices, setConfirmServices] = useState<string[]>([]);
   const [confirmAddons, setConfirmAddons] = useState<string[]>([]);
   const [confirmSpecialist, setConfirmSpecialist] = useState<string>("any");
+  const [blockedDateInput, setBlockedDateInput] = useState('');
+  const [blockedStartInput, setBlockedStartInput] = useState('14:00');
+  const [blockedEndInput, setBlockedEndInput] = useState('16:00');
+  const [vacationStartInput, setVacationStartInput] = useState('');
+  const [vacationEndInput, setVacationEndInput] = useState('');
 
   // Contenidos de la web
   const [siteContent, setSiteContent] = useState<Record<string, string>>({});
@@ -772,12 +775,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Horarios</label>
+                  <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Horario mostrado en la web (texto)</label>
                   <textarea
                     value={editingConfig.hours}
                     onChange={(e) => setEditingConfig({...editingConfig, hours: e.target.value})}
+                    placeholder="Lunes a viernes: 09:00–19:00 · Sábados: 09:00–13:00"
                     className="w-full px-4 py-3 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E0407F] min-h-20"
                   />
+                  <p className="mt-1.5 text-[11px] text-neutral-500">Es solo un texto informativo. El horario que utiliza el agente para ofrecer citas se configura día por día en «Horario operativo».</p>
                 </div>
 
                 <div className="rounded-2xl border border-neutral-200 p-5 space-y-4">
@@ -787,7 +792,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div className="space-y-2">
                     {editingConfig.workingHours.map((item, index) => (
-                      <div key={item.day} className="grid grid-cols-[90px_1fr_1fr_auto] gap-2 items-center">
+                      <div key={item.day} className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[90px_1fr_1fr_auto] gap-1 sm:gap-2 items-center">
                         <span className="text-xs font-semibold">{item.day}</span>
                         <input type="time" value={item.open} disabled={!item.enabled}
                           onChange={(e) => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, open:e.target.value} : h)}))}
@@ -803,27 +808,76 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Bloqueos de agenda</label>
-                    <textarea
-                      value={editingConfig.blockedSlots.join('\n')}
-                      onChange={(e) => setEditingConfig({...editingConfig, blockedSlots: e.target.value.split('\n').map(v => v.trim()).filter(Boolean)})}
-                      placeholder="2026-10-02 14:00-16:00\n2026-10-05"
-                      className="w-full px-4 py-3 border rounded-xl min-h-24 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Vacaciones / días cerrados</label>
-                    <textarea
-                      value={editingConfig.vacations.join('\n')}
-                      onChange={(e) => setEditingConfig({...editingConfig, vacations: e.target.value.split('\n').map(v => v.trim()).filter(Boolean)})}
-                      placeholder="2026-08-10\n2026-08-11"
-                      className="w-full px-4 py-3 border rounded-xl min-h-24 text-xs font-mono"
-                    />
-                  </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                  <strong>Importante:</strong> estos horarios, bloqueos y cierres se aplican al cálculo de disponibilidad del agente de WhatsApp (n8n). El formulario público de la web envía solicitudes para revisión; no consulta todavía estos bloqueos, así que Staff debe revisar y confirmar cada petición.
                 </div>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  <section className="rounded-2xl border border-neutral-200 p-4 sm:p-5 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#2B0F1E]">Bloqueos de agenda</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-neutral-600">Reserva un tramo del día en el que no se deben ofrecer citas. Por ejemplo, una gestión personal de 14:00 a 16:00. No cierra el resto del día.</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr] gap-2">
+                      <label className="text-xs font-semibold text-neutral-600">Día
+                        <input type="date" value={blockedDateInput} onChange={e => setBlockedDateInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Desde
+                        <input type="time" value={blockedStartInput} onChange={e => setBlockedStartInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Hasta
+                        <input type="time" value={blockedEndInput} onChange={e => setBlockedEndInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                    </div>
+                    <button type="button" onClick={() => {
+                      if (!blockedDateInput) { alert('Selecciona el día del bloqueo.'); return; }
+                      if (!blockedStartInput || !blockedEndInput || blockedEndInput <= blockedStartInput) { alert('La hora de fin debe ser posterior a la hora de inicio.'); return; }
+                      const entry = `${blockedDateInput} ${blockedStartInput}-${blockedEndInput}`;
+                      setEditingConfig(prev => ({ ...prev, blockedSlots: prev.blockedSlots.includes(entry) ? prev.blockedSlots : [...prev.blockedSlots, entry].sort() }));
+                      setBlockedDateInput('');
+                    }} className="w-full sm:w-auto min-h-11 rounded-xl bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white">Añadir bloqueo</button>
+                    <div className="space-y-2">
+                      {editingConfig.blockedSlots.length === 0 ? <p className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">No hay tramos bloqueados.</p> : editingConfig.blockedSlots.map((entry, index) => (
+                        <div key={`${entry}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3 py-2">
+                          <span className="min-w-0 break-words text-xs font-medium text-neutral-700">{entry}</span>
+                          <button type="button" aria-label={`Eliminar bloqueo ${entry}`} onClick={() => setEditingConfig(prev => ({ ...prev, blockedSlots: prev.blockedSlots.filter((_, i) => i !== index) }))} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
 
+                  <section className="rounded-2xl border border-neutral-200 p-4 sm:p-5 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#2B0F1E]">Vacaciones / días cerrados</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-neutral-600">Marca uno o varios días completos en los que el salón no abre. Durante esos días el agente no ofrecerá ninguna cita. Para una pausa de unas horas, utiliza «Bloqueos de agenda».</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="text-xs font-semibold text-neutral-600">Desde el día
+                        <input type="date" value={vacationStartInput} onChange={e => { setVacationStartInput(e.target.value); if (!vacationEndInput) setVacationEndInput(e.target.value); }} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Hasta el día (incluido)
+                        <input type="date" min={vacationStartInput || undefined} value={vacationEndInput} onChange={e => setVacationEndInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                    </div>
+                    <button type="button" onClick={() => {
+                      if (!vacationStartInput || !vacationEndInput || vacationEndInput < vacationStartInput) { alert('Selecciona un intervalo de fechas válido.'); return; }
+                      const start = new Date(`${vacationStartInput}T12:00:00Z`);
+                      const end = new Date(`${vacationEndInput}T12:00:00Z`);
+                      const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+                      if (days > 366) { alert('El intervalo no puede superar 366 días.'); return; }
+                      const additions = Array.from({ length: days }, (_, i) => new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10));
+                      setEditingConfig(prev => ({ ...prev, vacations: [...new Set([...prev.vacations, ...additions])].sort() }));
+                      setVacationStartInput(''); setVacationEndInput('');
+                    }} className="w-full sm:w-auto min-h-11 rounded-xl bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white">Añadir días cerrados</button>
+                    <div className="space-y-2">
+                      {editingConfig.vacations.length === 0 ? <p className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">No hay vacaciones ni días cerrados.</p> : editingConfig.vacations.map((date, index) => (
+                        <div key={`${date}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3 py-2">
+                          <span className="text-xs font-medium text-neutral-700">{new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))}</span>
+                          <button type="button" aria-label={`Eliminar día cerrado ${date}`} onClick={() => setEditingConfig(prev => ({ ...prev, vacations: prev.vacations.filter((_, i) => i !== index) }))} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Color Primario</label>
@@ -1205,7 +1259,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <p className="text-xs text-white/80 leading-relaxed">{siteContent.hero_subtitle || contentDefaults.hero_subtitle}</p>
                     <div className="flex flex-wrap gap-2">
                       <span className="px-3 py-2 bg-[#E0407F] text-[#111111] font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_booking || contentDefaults.hero_cta_booking}</span>
-                      <span className="px-3 py-2 border border-[#F27AA8]/70 font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_instagram || contentDefaults.hero_cta_instagram}</span>
+                      <span className="px-3 py-2 border border-[#F27AA8]/70 font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_whatsapp || contentDefaults.hero_cta_whatsapp}</span>
                     </div>
                   </div>
                   <div className="rounded-3xl bg-white border border-[#E0407F]/25 p-6 space-y-2">
@@ -2049,4 +2103,3 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
-
