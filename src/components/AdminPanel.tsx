@@ -391,7 +391,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     reader.onerror = () => alert('No se pudo leer la imagen. Prueba con otro archivo.');
     reader.onload = () => {
       if (typeof reader.result !== 'string') return;
-      const image = new Image();
+      const image = document.createElement("img");
       image.onerror = () => alert('El archivo no contiene una imagen válida.');
       image.onload = () => {
         const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
