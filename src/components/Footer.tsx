@@ -102,7 +102,7 @@ export const Footer: React.FC = () => {
         )}
       </div>
 
-      <div className="mx-auto mt-7 flex max-w-5xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]
+      <div className="mx-auto mt-7 flex max-w-5xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]">
         <LegalAndCookies />
         <p>© 2026 BJ Beauty · Estética y Bienestar · Tu belleza, nuestra pasión</p>
         <p>
