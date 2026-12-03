@@ -4,6 +4,7 @@ import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
 import { BJLogo } from './BJLogo';
 import { StaffControlCenter } from './StaffControlCenter';
+import { GrowthPanel } from './GrowthPanel';
 import { LOGO_ICON_OPTIONS, SERVICE_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
 
 // La autenticación Staff se valida en el servidor (POST /api/staff/login). Aquí solo se guarda el token de sesión.
@@ -146,7 +147,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
   const [pinLoading, setPinLoading] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'cabina' | 'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('cabina');
+  const [activeTab, setActiveTab] = useState<'cabina' | 'growth' | 'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('cabina');
   const [selectedTech, setSelectedTech] = useState<string>('all');
   const [selectedDesignModal, setSelectedDesignModal] = useState<CustomDesign | null>(null);
 
@@ -162,7 +163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [crmInvoices, setCrmInvoices] = useState<any[]>([]);
   const [crmSection, setCrmSection] = useState<'clientes' | 'facturas'>('clientes');
   const [crmSearch, setCrmSearch] = useState('');
-  const [customerForm, setCustomerForm] = useState<any>({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '' });
+  const [customerForm, setCustomerForm] = useState<any>({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' });
   const [showCustomerForm, setShowCustomerForm] = useState(false);
   const [invoiceForm, setInvoiceForm] = useState<any>({ customerId: '', issuerName: '', issuerTaxId: '', issuerAddress: '', issuerPostalCode: '', issuerCity: '', issuerEmail: '', customerName: '', customerTaxId: '', customerAddress: '', customerPostalCode: '', customerCity: '', customerEmail: '', description: 'Servicios de manicura', quantity: 1, unitPrice: 0, taxRate: 21, issueDate: new Date().toISOString().slice(0, 10), status: 'Borrador', paymentMethod: '', notes: '' });
   const [crmMessage, setCrmMessage] = useState('');
@@ -545,7 +546,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     const result = await apiService.saveCrmCustomer(customerForm);
     if (!result?.success) { setCrmMessage(result?.error || 'No se pudo guardar el cliente.'); return; }
-    setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '' });
+    setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' });
     setShowCustomerForm(false);
     setCrmCustomers(await apiService.getCrmCustomers());
     setCrmMessage('Ficha de cliente guardada.');
@@ -657,6 +658,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-6 sm:mb-8 bg-[#FDEEF3] p-2 rounded-2xl">
           {[
             { id: 'cabina', label: 'Centro de control', icon: Activity },
+            { id: 'growth', label: 'Ofertas y campañas', icon: Sparkles },
             { id: 'config', label: 'Configuración', icon: Settings },
             { id: 'contenidos', label: 'Contenidos', icon: FileText },
             { id: 'galeria', label: 'Galería', icon: Image },
@@ -689,6 +691,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             );
           })}
         </div>
+
+        {/* OFERTAS, BONOS REGALO Y CAMPAÑAS */}
+        {activeTab === 'growth' && <GrowthPanel />}
 
         {/* CENTRO DE CONTROL DE CABINA */}
         {activeTab === 'cabina' && (
@@ -1742,7 +1747,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             {crmMessage && <div role="status" className="p-3 rounded-xl bg-[#E0407F]/15 text-[#2B0F1E] text-sm">{crmMessage}</div>}
             {crmSection === 'clientes' && <div className="space-y-4">
-              <div className="flex flex-wrap gap-3 items-center justify-between"><div className="relative flex-1 min-w-52"><Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400"/><input value={crmSearch} onChange={e => setCrmSearch(e.target.value)} placeholder="Buscar por nombre, teléfono o email" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm"/></div><button onClick={() => setShowCustomerForm(v => !v)} className="px-4 py-2.5 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold flex items-center gap-2"><UserPlus className="w-4 h-4"/> Nuevo cliente</button></div>
+              <div className="flex flex-wrap gap-3 items-center justify-between"><div className="relative flex-1 min-w-52"><Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400"/><input value={crmSearch} onChange={e => setCrmSearch(e.target.value)} placeholder="Buscar por nombre, teléfono o email" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm"/></div><button onClick={() => { setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' }); setShowCustomerForm(v => !v); }} className="px-4 py-2.5 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold flex items-center gap-2"><UserPlus className="w-4 h-4"/> Nuevo cliente</button></div>
               {showCustomerForm && <form onSubmit={saveCrmCustomer} className="bg-white border border-[#E0407F]/30 rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <input required placeholder="Nombre y apellidos *" value={customerForm.name} onChange={e => setCustomerForm({...customerForm,name:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <input placeholder="Teléfono" value={customerForm.phone} onChange={e => setCustomerForm({...customerForm,phone:e.target.value})} className="p-3 border rounded-xl text-sm"/>
@@ -1752,11 +1757,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <input placeholder="Código postal" value={customerForm.postalCode} onChange={e => setCustomerForm({...customerForm,postalCode:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <input placeholder="Localidad" value={customerForm.city} onChange={e => setCustomerForm({...customerForm,city:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <textarea placeholder="Notas internas" value={customerForm.notes} onChange={e => setCustomerForm({...customerForm,notes:e.target.value})} className="p-3 border rounded-xl text-sm sm:col-span-2"/>
+                <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <label className="flex items-start gap-2 text-xs text-amber-950"><input type="checkbox" checked={!!customerForm.marketingConsent} onChange={e => setCustomerForm({...customerForm,marketingConsent:e.target.checked})} className="mt-0.5"/><span><strong>Consentimiento comercial:</strong> esta persona ha autorizado expresamente recibir novedades y promociones por los canales indicados. No marcar sin autorización.</span></label>
+                  {customerForm.marketingConsent && <select value={customerForm.marketingConsentSource || 'Formulario'} onChange={e=>setCustomerForm({...customerForm,marketingConsentSource:e.target.value})} className="w-full rounded-lg border p-2 text-xs"><option>Formulario</option><option>Consentimiento verbal registrado</option><option>Email</option><option>Otro medio documentado</option></select>}
+                  <p className="text-[10px] text-amber-800">Si retira el consentimiento, desmarca la casilla y deja de incluirse en futuras campañas.</p>
+                </div>
                 <div className="flex gap-2 items-center"><button type="submit" className="px-4 py-3 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold">{customerForm.id ? 'Guardar cambios' : 'Guardar cliente'}</button><button type="button" onClick={() => setShowCustomerForm(false)} className="px-4 py-3 bg-neutral-100 rounded-xl text-xs">Cerrar</button></div>
               </form>}
-              <div className="bg-white rounded-2xl border border-neutral-200 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-[#FDEEF3] text-[10px] uppercase text-[#2B0F1E]"><tr><th className="p-4">Cliente</th><th className="p-4">Contacto</th><th className="p-4">Citas</th><th className="p-4">Última cita</th><th className="p-4">Gasto completado</th><th className="p-4">Acción</th></tr></thead><tbody className="divide-y">
-                {crmCustomers.filter(c => [c.name,c.phone,c.email].some(v => String(v || '').toLowerCase().includes(crmSearch.toLowerCase()))).map(c => <tr key={c.id}><td className="p-4 font-semibold">{c.name}</td><td className="p-4 text-xs">{c.phone}<br/>{c.email}</td><td className="p-4">{c.appointmentCount || 0}</td><td className="p-4">{c.lastAppointment || '—'}</td><td className="p-4">{Number(c.completedSpend || 0).toFixed(2)} €</td><td className="p-4"><div className="flex gap-3"><button onClick={() => { setCustomerForm({...c}); setShowCustomerForm(true); }} className="text-neutral-600 font-bold text-xs">Editar</button><button onClick={() => { setInvoiceForm((prev: any) => ({...prev, customerId:c.id, customerName:c.name, customerTaxId:c.taxId || '', customerAddress:c.address || '', customerPostalCode:c.postalCode || '', customerCity:c.city || '', customerEmail:c.email || '', issuerName:salonConfig.name || ''})); setCrmSection('facturas'); }} className="text-[#A32A5F] font-bold text-xs">Crear factura</button></div></td></tr>)}
-                {crmCustomers.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-neutral-400">No hay clientes todavía. Se importarán automáticamente los contactos de las citas guardadas.</td></tr>}
+              <div className="bg-white rounded-2xl border border-neutral-200 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-[#FDEEF3] text-[10px] uppercase text-[#2B0F1E]"><tr><th className="p-4">Cliente</th><th className="p-4">Contacto</th><th className="p-4">Citas</th><th className="p-4">Última cita</th><th className="p-4">Gasto completado</th><th className="p-4">Marketing</th><th className="p-4">Acción</th></tr></thead><tbody className="divide-y">
+                {crmCustomers.filter(c => [c.name,c.phone,c.email].some(v => String(v || '').toLowerCase().includes(crmSearch.toLowerCase()))).map(c => <tr key={c.id}><td className="p-4 font-semibold">{c.name}</td><td className="p-4 text-xs">{c.phone}<br/>{c.email}</td><td className="p-4">{c.appointmentCount || 0}</td><td className="p-4">{c.lastAppointment || '—'}</td><td className="p-4">{Number(c.completedSpend || 0).toFixed(2)} €</td><td className="p-4 text-xs">{c.marketingConsent ? <span className="text-emerald-700 font-semibold">Autorizado</span> : <span className="text-neutral-400">No autorizado</span>}</td><td className="p-4"><div className="flex gap-3"><button onClick={() => { setCustomerForm({...c}); setShowCustomerForm(true); }} className="text-neutral-600 font-bold text-xs">Editar</button><button onClick={() => { setInvoiceForm((prev: any) => ({...prev, customerId:c.id, customerName:c.name, customerTaxId:c.taxId || '', customerAddress:c.address || '', customerPostalCode:c.postalCode || '', customerCity:c.city || '', customerEmail:c.email || '', issuerName:salonConfig.name || ''})); setCrmSection('facturas'); }} className="text-[#A32A5F] font-bold text-xs">Crear factura</button></div></td></tr>)}
+                {crmCustomers.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-neutral-400">No hay clientes todavía. Se importarán automáticamente los contactos de las citas guardadas.</td></tr>}
               </tbody></table></div>
             </div>}
             {crmSection === 'facturas' && <div className="space-y-4">

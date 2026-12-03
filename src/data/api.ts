@@ -145,6 +145,22 @@ export const apiService = {
     } catch (err) { return { error: 'No se pudo conectar con el servidor.' }; }
   },
 
+  // CRECIMIENTO: ofertas, bonos regalo y campañas
+  async getPublicOffers() { try { const res = await fetch(`${API_BASE}/public/offers`); return res.ok ? res.json() : []; } catch { return []; } },
+  async getStaffOffers() { try { const res = await apiFetch(`${API_BASE}/staff/offers`); return res.ok ? res.json() : []; } catch { return []; } },
+  async saveOffer(offer: any, id?: string) {
+    try { const res = await apiFetch(`${API_BASE}/staff/offers${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(offer) }); const data = await res.json(); return res.ok ? data : { error: data.error || 'No se pudo guardar la oferta.' }; }
+    catch { return { error: 'No se pudo conectar con el servidor.' }; }
+  },
+  async deleteOffer(id: string) { try { const res = await apiFetch(`${API_BASE}/staff/offers/${encodeURIComponent(id)}`, { method: 'DELETE' }); return await res.json(); } catch { return { error: 'No se pudo conectar con el servidor.' }; } },
+  async getVouchers() { try { const res = await apiFetch(`${API_BASE}/staff/vouchers`); return res.ok ? res.json() : []; } catch { return []; } },
+  async createVoucher(voucher: any) { try { const res = await apiFetch(`${API_BASE}/staff/vouchers`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(voucher) }); const data = await res.json(); return res.ok ? data : { error: data.error || 'No se pudo emitir el bono.' }; } catch { return { error: 'No se pudo conectar con el servidor.' }; } },
+  async redeemVoucher(id: string, amount: number, note = '') { try { const res = await apiFetch(`${API_BASE}/staff/vouchers/${encodeURIComponent(id)}/redeem`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, note }) }); const data = await res.json(); return res.ok ? data : { error: data.error || 'No se pudo canjear el bono.' }; } catch { return { error: 'No se pudo conectar con el servidor.' }; } },
+  async getVoucherTransactions(id: string) { try { const res = await apiFetch(`${API_BASE}/staff/vouchers/${encodeURIComponent(id)}/transactions`); return res.ok ? res.json() : []; } catch { return []; } },
+  async getCampaigns() { try { const res = await apiFetch(`${API_BASE}/staff/campaigns`); return res.ok ? res.json() : []; } catch { return []; } },
+  async saveCampaign(campaign: any, id?: string) { try { const res = await apiFetch(`${API_BASE}/staff/campaigns${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campaign) }); const data = await res.json(); return res.ok ? data : { error: data.error || 'No se pudo guardar la campaña.' }; } catch { return { error: 'No se pudo conectar con el servidor.' }; } },
+  async deleteCampaign(id: string) { try { const res = await apiFetch(`${API_BASE}/staff/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }); return await res.json(); } catch { return { error: 'No se pudo conectar con el servidor.' }; } },
+
   // TAREAS DE CABINA
   async getStaffTasks() {
     try { const res = await apiFetch(`${API_BASE}/staff/tasks`); return res.ok ? res.json() : []; }

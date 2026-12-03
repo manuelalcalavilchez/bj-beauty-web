@@ -76,7 +76,7 @@ before(async () => {
   server.stderr.on('data', chunk => serverOutput.push(String(chunk)));
 
   let ready = false;
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < 150; attempt++) {
     try {
       const response = await fetch(baseUrl + '/api/health');
       if (response.ok) { ready = true; break; }

@@ -109,7 +109,8 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
     { id: 'requests', title: 'Solicitudes', detail: 'Revisar peticiones web', icon: ClipboardList },
     { id: 'crm', title: 'Clientes y facturas', detail: 'Fichas y gestión comercial', icon: UserRound },
     { id: 'servicios', title: 'Servicios', detail: 'Catálogo del salón', icon: Activity },
-    { id: 'config', title: 'Horarios y cierres', detail: 'Disponibilidad operativa', icon: Clock3 }
+    { id: 'config', title: 'Horarios y cierres', detail: 'Disponibilidad operativa', icon: Clock3 },
+    { id: 'growth', title: 'Ofertas y campañas', detail: 'Promociones, bonos e Instagram', icon: ShoppingBag }
   ];
 
   return (

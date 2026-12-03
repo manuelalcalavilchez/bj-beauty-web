@@ -33,6 +33,8 @@ type PublicService = {
   icon?: string;
 };
 
+type PublicOffer = { id: string; title: string; description?: string; badge?: string; discountValue?: string; endDate?: string };
+
 type GalleryItem = {
   id: string;
   photoBase64?: string;
@@ -95,6 +97,7 @@ interface HomeViewProps {
 export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookService }) => {
   const [services, setServices] = useState<PublicService[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [offers, setOffers] = useState<PublicOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState<Record<string, string>>(DEFAULT_CONTENT);
   const [contactConfig, setContactConfig] = useState({
@@ -138,6 +141,12 @@ export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookServic
       cancelled = true;
       window.removeEventListener(CONFIG_UPDATED_EVENT, loadConfig);
     };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiService.getPublicOffers().then(data => { if (!cancelled) setOffers(Array.isArray(data) ? data : []); });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -262,6 +271,13 @@ export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookServic
           </a>
         </div>
       </section>
+
+      {offers.length > 0 && <section aria-label="Ofertas vigentes" className="mx-auto max-w-5xl px-4 pb-8 sm:px-5 sm:pb-12">
+        <div className="rounded-[2rem] border border-[#E8C9D5] bg-gradient-to-br from-white via-[#FFF7FA] to-[#FDEEF3] p-5 sm:p-7 shadow-sm">
+          <div className="mb-4 text-center"><p className="text-[10px] font-bold uppercase tracking-[.24em] text-[#B8923A]">Solo por tiempo limitado</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-[#2B0F1E]">Ofertas especiales</h2></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{offers.map(offer => <article key={offer.id} className="rounded-2xl border border-pink-100 bg-white p-4"><div className="flex items-start justify-between gap-2"><span className="rounded-full bg-[#FDEEF3] px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#A32A5F]">{offer.badge || 'Oferta'}</span>{offer.discountValue && <strong className="text-sm text-[#E0407F]">{offer.discountValue}</strong>}</div><h3 className="mt-3 font-serif text-xl font-bold text-[#2B0F1E]">{offer.title}</h3>{offer.description && <p className="mt-1 text-xs leading-relaxed text-[#5D4A57]">{offer.description}</p>}{offer.endDate && <p className="mt-3 text-[10px] text-neutral-400">Válida hasta {new Date(`${offer.endDate}T12:00:00`).toLocaleDateString('es-ES')}</p>}<button onClick={()=>book()} className="mt-4 min-h-10 w-full rounded-full bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white hover:bg-[#A32A5F]">Consultar / solicitar cita</button></article>)}</div>
+        </div>
+      </section>}
 
       {/* Divisor dorado */}
       <div className="mx-auto max-w-5xl px-5">

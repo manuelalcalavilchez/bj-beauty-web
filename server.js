@@ -409,6 +409,33 @@ const initDatabase = async () => {
     `);
     await dbRun('CREATE INDEX IF NOT EXISTS idx_staff_tasks_status_due ON staff_tasks(status, dueDate)');
 
+    // Ofertas, bonos regalo y campañas: tablas nuevas, sin alterar los registros existentes.
+    await dbRun(`CREATE TABLE IF NOT EXISTS offers (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, badge TEXT,
+      discountType TEXT NOT NULL DEFAULT 'text', discountValue TEXT,
+      startDate TEXT, endDate TEXT, active INTEGER NOT NULL DEFAULT 0,
+      showOnHome INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    )`);
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_offers_public ON offers(active, showOnHome, startDate, endDate)');
+    await dbRun(`CREATE TABLE IF NOT EXISTS gift_vouchers (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, purchaserName TEXT, recipientName TEXT,
+      recipientEmail TEXT, message TEXT, initialAmount REAL NOT NULL, balance REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Activo', expiresAt TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    )`);
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_gift_vouchers_code ON gift_vouchers(code)');
+    await dbRun(`CREATE TABLE IF NOT EXISTS gift_voucher_transactions (
+      id TEXT PRIMARY KEY, voucherId TEXT NOT NULL, amount REAL NOT NULL, type TEXT NOT NULL,
+      note TEXT, createdAt TEXT NOT NULL, FOREIGN KEY(voucherId) REFERENCES gift_vouchers(id)
+    )`);
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_voucher_transactions_voucher ON gift_voucher_transactions(voucherId, createdAt)');
+    await dbRun(`CREATE TABLE IF NOT EXISTS marketing_campaigns (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, caption TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'Instagram',
+      status TEXT NOT NULL DEFAULT 'Borrador', scheduledAt TEXT, galleryId TEXT,
+      instagramEnabled INTEGER NOT NULL DEFAULT 0, consentConfirmed INTEGER NOT NULL DEFAULT 0,
+      createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    )`);
+    await dbRun('CREATE INDEX IF NOT EXISTS idx_marketing_campaigns_status ON marketing_campaigns(status, updatedAt)');
+
     // Tabla de citas
     await dbRun(`
       CREATE TABLE IF NOT EXISTS appointments (
@@ -554,6 +581,9 @@ const initDatabase = async () => {
     `);
     await dbRun('CREATE INDEX IF NOT EXISTS idx_crm_customers_phone ON crm_customers(phone)');
     await dbRun('CREATE INDEX IF NOT EXISTS idx_crm_customers_email ON crm_customers(email)');
+    await ensureColumn('crm_customers', 'marketingConsent', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('crm_customers', 'marketingConsentAt', 'TEXT');
+    await ensureColumn('crm_customers', 'marketingConsentSource', 'TEXT');
     await dbRun(`
       CREATE TABLE IF NOT EXISTS crm_invoices (
         id TEXT PRIMARY KEY, number TEXT UNIQUE NOT NULL, issueDate TEXT NOT NULL,
@@ -728,12 +758,18 @@ app.post('/api/crm/customers', requireStaff, async (req, res) => {
     if (!name) return res.status(400).json({ error: 'El nombre del cliente es obligatorio.' });
     const id = b.id || 'cli_' + crypto.randomBytes(8).toString('hex');
     const now = new Date().toISOString();
+    const existing = await dbGet('SELECT marketingConsentAt FROM crm_customers WHERE id = ?', [id]);
+    const marketingConsent = b.marketingConsent === true || b.marketingConsent === 1 ? 1 : 0;
+    const consentAt = marketingConsent ? (existing?.marketingConsentAt || now) : null;
+    const consentSource = marketingConsent ? String(b.marketingConsentSource || 'No especificado').trim().slice(0, 80) : '';
     const values = [name, String(b.phone || '').trim().slice(0, 40), String(b.email || '').trim().slice(0, 150), String(b.taxId || '').trim().slice(0, 30), String(b.address || '').trim().slice(0, 200), String(b.postalCode || '').trim().slice(0, 12), String(b.city || '').trim().slice(0, 100), String(b.notes || '').trim().slice(0, 2000)];
-    await dbRun(`INSERT INTO crm_customers (id,name,phone,email,taxId,address,postalCode,city,notes,createdAt,updatedAt)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+    await dbRun(`INSERT INTO crm_customers (id,name,phone,email,taxId,address,postalCode,city,notes,marketingConsent,marketingConsentAt,marketingConsentSource,createdAt,updatedAt)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
       name=excluded.name, phone=excluded.phone, email=excluded.email, taxId=excluded.taxId,
-      address=excluded.address, postalCode=excluded.postalCode, city=excluded.city, notes=excluded.notes, updatedAt=excluded.updatedAt`,
-      [id, ...values, now, now]);
+      address=excluded.address, postalCode=excluded.postalCode, city=excluded.city, notes=excluded.notes,
+      marketingConsent=excluded.marketingConsent, marketingConsentAt=excluded.marketingConsentAt,
+      marketingConsentSource=excluded.marketingConsentSource, updatedAt=excluded.updatedAt`,
+      [id, ...values, marketingConsent, consentAt, consentSource, now, now]);
     res.json({ success: true, id });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1427,6 +1463,130 @@ app.delete('/api/specialists/:id', requireStaff, async (req, res) => {
   }
 });
 
+// ==================== OFERTAS, BONOS REGALO Y CAMPAÑAS ====================
+const cleanText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+const madridToday = () => madridNow().date;
+const madridDateTime = () => { const now = madridNow(); return `${now.date} ${String(Math.floor(now.minutes / 60)).padStart(2, '0')}:${String(now.minutes % 60).padStart(2, '0')}:59`; };
+
+app.get('/api/public/offers', async (req, res) => {
+  try {
+    const today = madridToday();
+    const offers = await dbAll("SELECT id, title, description, badge, discountType, discountValue, startDate, endDate FROM offers WHERE active = 1 AND showOnHome = 1 AND (startDate IS NULL OR startDate = '' OR startDate <= ?) AND (endDate IS NULL OR endDate = '' OR endDate >= ?) ORDER BY updatedAt DESC", [today, today]);
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(offers);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/staff/offers', requireStaff, async (req, res) => {
+  try { res.json(await dbAll('SELECT * FROM offers ORDER BY updatedAt DESC')); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/staff/offers', requireStaff, async (req, res) => {
+  try {
+    const { id, title, description, badge, discountType, discountValue, startDate, endDate, active, showOnHome } = req.body || {};
+    if (!cleanText(title, 120)) return res.status(400).json({ error: 'El título de la oferta es obligatorio.' });
+    if (startDate && endDate && endDate < startDate) return res.status(400).json({ error: 'La fecha final no puede ser anterior a la inicial.' });
+    const now = new Date().toISOString(); const offerId = cleanText(id, 80) || `offer_${Date.now()}`;
+    await dbRun('INSERT INTO offers (id,title,description,badge,discountType,discountValue,startDate,endDate,active,showOnHome,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [offerId,cleanText(title,120),cleanText(description,500),cleanText(badge,40),cleanText(discountType,20) || 'text',cleanText(discountValue,40),cleanText(startDate,10),cleanText(endDate,10),active ? 1 : 0,showOnHome ? 1 : 0,now,now]);
+    res.json({ success: true, id: offerId });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.put('/api/staff/offers/:id', requireStaff, async (req, res) => {
+  try {
+    const current = await dbGet('SELECT * FROM offers WHERE id = ?', [req.params.id]);
+    if (!current) return res.status(404).json({ error: 'Oferta no encontrada.' });
+    const v = req.body || {}; const title = cleanText(v.title ?? current.title,120);
+    const startDate = cleanText(v.startDate ?? current.startDate,10); const endDate = cleanText(v.endDate ?? current.endDate,10);
+    if (!title) return res.status(400).json({ error: 'El título de la oferta es obligatorio.' });
+    if (startDate && endDate && endDate < startDate) return res.status(400).json({ error: 'La fecha final no puede ser anterior a la inicial.' });
+    await dbRun('UPDATE offers SET title=?,description=?,badge=?,discountType=?,discountValue=?,startDate=?,endDate=?,active=?,showOnHome=?,updatedAt=? WHERE id=?', [title,cleanText(v.description ?? current.description,500),cleanText(v.badge ?? current.badge,40),cleanText(v.discountType ?? current.discountType,20),cleanText(v.discountValue ?? current.discountValue,40),startDate,endDate,(v.active ?? current.active) ? 1 : 0,(v.showOnHome ?? current.showOnHome) ? 1 : 0,new Date().toISOString(),req.params.id]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.delete('/api/staff/offers/:id', requireStaff, async (req, res) => {
+  try { await dbRun('DELETE FROM offers WHERE id = ?', [req.params.id]); res.json({ success: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+const newVoucherCode = () => `BJ-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+let voucherRedemptionQueue = Promise.resolve();
+const withVoucherRedemptionLock = (fn) => { const run = voucherRedemptionQueue.then(fn, fn); voucherRedemptionQueue = run.catch(() => {}); return run; };
+app.get('/api/staff/vouchers', requireStaff, async (req, res) => {
+  try { res.json(await dbAll("SELECT *, CASE WHEN status = 'Activo' AND expiresAt IS NOT NULL AND expiresAt != '' AND expiresAt < ? THEN 'Caducado' ELSE status END AS displayStatus FROM gift_vouchers ORDER BY createdAt DESC", [madridToday()])); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/staff/vouchers', requireStaff, async (req, res) => {
+  try {
+    const v = req.body || {}; const amount = Math.round(Number(v.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) return res.status(400).json({ error: 'El importe debe estar entre 0,01 € y 5.000 €.' });
+    const expiresAt = cleanText(v.expiresAt, 10);
+    if (expiresAt && expiresAt < madridToday()) return res.status(400).json({ error: 'La caducidad no puede estar en el pasado.' });
+    const now = new Date().toISOString(); const id = `voucher_${Date.now()}`; let code = newVoucherCode();
+    while (await dbGet('SELECT id FROM gift_vouchers WHERE code = ?', [code])) code = newVoucherCode();
+    await dbRun('INSERT INTO gift_vouchers (id,code,purchaserName,recipientName,recipientEmail,message,initialAmount,balance,status,expiresAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [id,code,cleanText(v.purchaserName,120),cleanText(v.recipientName,120),cleanText(v.recipientEmail,160),cleanText(v.message,300),amount,amount,'Activo',expiresAt,now,now]);
+    await dbRun('INSERT INTO gift_voucher_transactions (id,voucherId,amount,type,note,createdAt) VALUES (?,?,?,?,?,?)', [`vtx_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,id,amount,'Emisión','Emisión del bono regalo',now]);
+    res.json({ success: true, id, code });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/staff/vouchers/:id/redeem', requireStaff, async (req, res) => {
+  try {
+    const result = await withVoucherRedemptionLock(async () => {
+      const amount = Math.round(Number(req.body?.amount) * 100) / 100;
+      const note = cleanText(req.body?.note,240);
+      if (!Number.isFinite(amount) || amount <= 0) return { status: 400, body: { error: 'Indica un importe de canje válido.' } };
+      await dbRun('BEGIN IMMEDIATE');
+      try {
+        const voucher = await dbGet('SELECT * FROM gift_vouchers WHERE id = ?', [req.params.id]);
+        if (!voucher || voucher.status !== 'Activo') { await dbRun('ROLLBACK'); return { status: 404, body: { error: 'Bono no encontrado o no activo.' } }; }
+        if (voucher.expiresAt && voucher.expiresAt < madridToday()) { await dbRun('ROLLBACK'); return { status: 400, body: { error: 'El bono está caducado.' } }; }
+        if (amount > Number(voucher.balance) + 0.00001) { await dbRun('ROLLBACK'); return { status: 400, body: { error: 'El importe supera el saldo disponible.' } }; }
+        const balance = Math.round((Number(voucher.balance) - amount) * 100) / 100; const now = new Date().toISOString();
+        await dbRun('UPDATE gift_vouchers SET balance=?,status=?,updatedAt=? WHERE id=?', [balance,balance <= 0.00001 ? 'Agotado' : 'Activo',now,voucher.id]);
+        await dbRun('INSERT INTO gift_voucher_transactions (id,voucherId,amount,type,note,createdAt) VALUES (?,?,?,?,?,?)', [`vtx_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,voucher.id,-amount,'Canje',note,now]);
+        await dbRun('COMMIT');
+        return { status: 200, body: { success: true, balance, status: balance <= 0.00001 ? 'Agotado' : 'Activo' } };
+      } catch (err) { try { await dbRun('ROLLBACK'); } catch {} throw err; }
+    });
+    res.status(result.status).json(result.body);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.get('/api/staff/vouchers/:id/transactions', requireStaff, async (req, res) => {
+  try { res.json(await dbAll('SELECT * FROM gift_voucher_transactions WHERE voucherId = ? ORDER BY createdAt DESC', [req.params.id])); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/staff/campaigns', requireStaff, async (req, res) => {
+  try { res.json(await dbAll('SELECT * FROM marketing_campaigns ORDER BY updatedAt DESC')); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/staff/campaigns', requireStaff, async (req, res) => {
+  try {
+    const c = req.body || {}; if (!cleanText(c.title,120) || !cleanText(c.caption,2000)) return res.status(400).json({ error: 'Título y texto de campaña son obligatorios.' });
+    const now = new Date().toISOString(); const id = `campaign_${Date.now()}`;
+    const status = ['Borrador','Aprobada','Programada','Archivada'].includes(c.status) ? c.status : 'Borrador';
+    const instagramEnabled = c.instagramEnabled && c.consentConfirmed && c.galleryId && String(c.channel || 'Instagram').toLowerCase().includes('instagram') ? 1 : 0;
+    await dbRun('INSERT INTO marketing_campaigns (id,title,caption,channel,status,scheduledAt,galleryId,instagramEnabled,consentConfirmed,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [id,cleanText(c.title,120),cleanText(c.caption,2000),cleanText(c.channel,40) || 'Instagram',status,cleanText(c.scheduledAt,30),cleanText(c.galleryId,100),instagramEnabled,c.consentConfirmed ? 1 : 0,now,now]);
+    res.json({ success: true, id });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.put('/api/staff/campaigns/:id', requireStaff, async (req, res) => {
+  try {
+    const current = await dbGet('SELECT * FROM marketing_campaigns WHERE id = ?', [req.params.id]);
+    if (!current) return res.status(404).json({ error: 'Campaña no encontrada.' });
+    const c = req.body || {}; const title = cleanText(c.title ?? current.title,120); const caption = cleanText(c.caption ?? current.caption,2000);
+    if (!title || !caption) return res.status(400).json({ error: 'Título y texto de campaña son obligatorios.' });
+    const consent = (c.consentConfirmed ?? current.consentConfirmed) ? 1 : 0; const galleryId = cleanText(c.galleryId ?? current.galleryId,100);
+    const status = ['Borrador','Aprobada','Programada','Archivada'].includes(c.status) ? c.status : current.status;
+    const instagramEnabled = (c.instagramEnabled ?? current.instagramEnabled) && consent && galleryId && String(c.channel ?? current.channel).toLowerCase().includes('instagram') ? 1 : 0;
+    await dbRun('UPDATE marketing_campaigns SET title=?,caption=?,channel=?,status=?,scheduledAt=?,galleryId=?,instagramEnabled=?,consentConfirmed=?,updatedAt=? WHERE id=?', [title,caption,cleanText(c.channel ?? current.channel,40),status,cleanText(c.scheduledAt ?? current.scheduledAt,30),galleryId,instagramEnabled,consent,new Date().toISOString(),req.params.id]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.delete('/api/staff/campaigns/:id', requireStaff, async (req, res) => {
+  try { await dbRun('DELETE FROM marketing_campaigns WHERE id = ?', [req.params.id]); res.json({ success: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ==================== FEED PaBLICO (para instagram-autopilot / servicios externos) ====================
 // Ver I:\instagram-autopilot\INTEGRATION.md para el contrato de este endpoint.
 app.get('/api/public/content-feed', async (req, res) => {
@@ -1441,18 +1601,14 @@ app.get('/api/public/content-feed', async (req, res) => {
     if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
       return res.status(401).json({ error: 'API key inválida' });
     }
-    const photos = await dbAll('SELECT * FROM gallery ORDER BY displayOrder ASC, uploadedAt DESC');
+    const approvedCampaigns = await dbAll("SELECT c.*, g.title AS imageTitle FROM marketing_campaigns c INNER JOIN gallery g ON g.id = c.galleryId WHERE (c.status = 'Aprobada' OR (c.status = 'Programada' AND c.scheduledAt IS NOT NULL AND datetime(replace(c.scheduledAt, 'T', ' ')) <= datetime(?))) AND c.instagramEnabled = 1 AND c.consentConfirmed = 1 ORDER BY c.updatedAt DESC", [madridDateTime()]);
     const baseUrl = `${req.protocol}://${req.get('host')}`;
-    const feed = photos.map((p) => ({
-      id: `gallery_${p.id}`,
-      type: 'gallery_photo',
-      imageUrl: `${baseUrl}/api/gallery/${p.id}/image`,
-      title: p.title || '',
-      context: p.caption || 'Foto de la galería del salón',
-      createdAt: p.uploadedAt,
-      consent: true
+    const campaignItems = approvedCampaigns.map((c) => ({
+      id: c.id, type: 'approved_campaign', title: c.title, context: c.caption,
+      imageUrl: `${baseUrl}/api/gallery/${encodeURIComponent(c.galleryId)}/image`,
+      createdAt: c.updatedAt, consent: Boolean(c.consentConfirmed), channel: c.channel
     }));
-    res.json(feed);
+    res.json(campaignItems);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
