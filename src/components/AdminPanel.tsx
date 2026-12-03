@@ -58,6 +58,15 @@ const CONTENT_SECTIONS: Array<{ title: string; description: string; fields: Arra
     fields: [
       { key: 'hero_cta_whatsapp', label: 'Texto del botón de WhatsApp' }
     ]
+  },
+  {
+    title: 'Redes sociales',
+    description: 'Pega las direcciones públicas de los perfiles del salón. Los iconos aparecerán en el pie de la web cuando guardes los enlaces.',
+    fields: [
+      { key: 'instagram_url', label: 'Instagram · URL del perfil' },
+      { key: 'facebook_url', label: 'Facebook · URL de la página' },
+      { key: 'tiktok_url', label: 'TikTok · URL del perfil' }
+    ]
   }
 ];
 
@@ -79,6 +88,7 @@ interface SalonConfig {
   nailLengths: string[];
   nailStyles: string[];
   products: string[];
+  dashboardModules: string[];
   legalTitular: string; legalNif: string; legalAddress: string; legalEmail: string; legalPhone: string;
   legalRegistry: string; legalCustomNotice: string; privacyCustomText: string; cookiesCustomText: string;
   colors: {
@@ -108,6 +118,21 @@ const DEFAULT_WORKING_HOURS = [
   { day: 'Domingo', open: '10:00', close: '14:00', enabled: false }
 ];
 
+const DEFAULT_DASHBOARD_MODULES = ['requests', 'agenda', 'crm', 'servicios', 'config', 'growth'];
+
+const DASHBOARD_MODULE_OPTIONS = [
+  { id: 'requests', label: 'Solicitudes', detail: 'Peticiones de cita recibidas desde la web' },
+  { id: 'agenda', label: 'Agenda', detail: 'Consultar y gestionar las citas' },
+  { id: 'crm', label: 'Clientes y facturas', detail: 'Fichas de clientes y facturación' },
+  { id: 'servicios', label: 'Servicios', detail: 'Catálogo y precios del salón' },
+  { id: 'especialistas', label: 'Especialistas', detail: 'Equipo y perfiles profesionales' },
+  { id: 'galeria', label: 'Galería', detail: 'Fotografías de trabajos y del salón' },
+  { id: 'contenidos', label: 'Contenidos web', detail: 'Textos y mensajes de la página' },
+  { id: 'cancellations', label: 'Cancelaciones', detail: 'Solicitudes de cambio o cancelación' },
+  { id: 'growth', label: 'Ofertas y campañas', detail: 'Promociones, bonos y campañas' },
+  { id: 'config', label: 'Horarios y configuración', detail: 'Horarios, cierres y datos del salón' }
+];
+
 const DEFAULT_CONFIG: SalonConfig = {
   name: 'BJ Beauty',
   description: 'Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura · Tu belleza, nuestra pasión',
@@ -126,6 +151,7 @@ const DEFAULT_CONFIG: SalonConfig = {
   nailLengths: [],
   nailStyles: [],
   products: [],
+  dashboardModules: DEFAULT_DASHBOARD_MODULES,
   legalTitular: '', legalNif: '', legalAddress: '', legalEmail: '', legalPhone: '', legalRegistry: '', legalCustomNotice: '', privacyCustomText: '', cookiesCustomText: '',
   colors: {
     primary: '#2B0F1E',
@@ -271,6 +297,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           nailLengths: parseArray(config.nailLengths, DEFAULT_CONFIG.nailLengths),
           nailStyles: parseArray(config.nailStyles, DEFAULT_CONFIG.nailStyles),
           products: parseArray(config.products),
+          dashboardModules: parseArray(config.dashboardModules, DEFAULT_DASHBOARD_MODULES),
           colors: {
             primary: config.primaryColor || DEFAULT_CONFIG.colors.primary,
             accent: config.accentColor || DEFAULT_CONFIG.colors.accent,
@@ -647,7 +674,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   return (
     <div className="min-h-screen bg-[#FDEEF3] pb-24 lg:pb-12 px-3 sm:px-4 lg:px-12 py-5 sm:py-8 overflow-x-hidden">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-screen-2xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#E0407F]">Panel de Control</span>
@@ -676,8 +703,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             { id: 'requests', label: 'Solicitudes', icon: BookmarkPlus },
             { id: 'cancellations', label: 'Cancelaciones', icon: XCircle },
             { id: 'crm', label: 'CRM', icon: Users },
-            { id: 'agenda', label: 'Citas', icon: Calendar },
-            { id: 'designs', label: 'Diseños', icon: Palette }
+            { id: 'agenda', label: 'Citas', icon: Calendar }
           ].map(tab => {
             const Icon = tab.icon;
             return (
@@ -712,6 +738,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             services={services}
             specialists={specialists}
             workingHours={salonConfig.workingHours}
+            dashboardModules={salonConfig.dashboardModules}
             onNavigate={(tab) => setActiveTab(tab as any)}
           />
         )}
@@ -719,6 +746,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* CONFIGURACIÓN */}
         {activeTab === 'config' && (
           <div className="space-y-6">
+            <section className="rounded-3xl border border-[#E0407F]/25 bg-white p-5 sm:p-7 shadow-sm">
+              <div className="mb-5">
+                <span className="text-[10px] font-bold uppercase tracking-[.2em] text-[#B8923A]">Personaliza tu jornada</span>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#2B0F1E]">Qué quieres ver en Centro de control</h2>
+                <p className="mt-2 max-w-3xl text-sm text-neutral-600">Marca los módulos que utilizas a diario. Aparecerán como accesos directos en tu Centro de control; los demás seguirán disponibles en sus apartados de administración.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {DASHBOARD_MODULE_OPTIONS.map(module => (
+                  <label key={module.id} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E0407F]/15 bg-[#FFF9FB] p-4 transition hover:border-[#E0407F]/50">
+                    <input type="checkbox" checked={editingConfig.dashboardModules.includes(module.id)}
+                      onChange={event => setEditingConfig(prev => ({ ...prev, dashboardModules: event.target.checked ? [...prev.dashboardModules, module.id] : prev.dashboardModules.filter(id => id !== module.id) }))}
+                      className="mt-1 h-4 w-4 accent-[#E0407F]" />
+                    <span className="min-w-0"><strong className="block text-sm text-[#2B0F1E]">{module.label}</strong><span className="mt-1 block text-xs leading-relaxed text-neutral-500">{module.detail}</span></span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-neutral-500">Los cambios se guardan junto con «Guardar Configuración».</p>
+            </section>
             <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-8">
               <h2 className="font-display text-2xl font-bold text-[#2B0F1E] mb-6">Datos del Salón</h2>
               
