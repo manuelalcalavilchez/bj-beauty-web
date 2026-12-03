@@ -1,4 +1,5 @@
 import React from 'react';
+import { Eye, Hand, Footprints, Paintbrush, Droplets, Flower2, WandSparkles, Scissors, Gem, Brush, CircleDot, Star, Leaf, Sun, Palette } from 'lucide-react';
 
 export interface IconProps {
   className?: string;
@@ -211,16 +212,29 @@ export const LOGO_ICON_OPTIONS = [
 ] as const;
 
 export const SERVICE_ICON_OPTIONS = [
-  { id: 'brows', label: 'Cejas y Pestañas' },
-  { id: 'brows_arch', label: 'Arco de Ceja' },
-  { id: 'manicure', label: 'Manicura (Mano)' },
-  { id: 'nail_polish', label: 'Esmalte de Uñas' },
-  { id: 'pedicure', label: 'Pedicura (Huella)' },
-  { id: 'spa_foot', label: 'Pedicura Spa' },
-  { id: 'lotus', label: 'Flor de Loto' },
-  { id: 'diamond', label: 'Diamante VIP' },
+  { id: 'brows', label: 'Cejas' },
+  { id: 'brows_arch', label: 'Diseño de cejas' },
+  { id: 'eye', label: 'Pestañas' },
+  { id: 'manicure', label: 'Manicura' },
+  { id: 'nail_polish', label: 'Esmaltado' },
+  { id: 'hand', label: 'Tratamiento de manos' },
+  { id: 'pedicure', label: 'Pedicura' },
+  { id: 'spa_foot', label: 'Spa de pies' },
+  { id: 'paintbrush', label: 'Nail art' },
+  { id: 'circle_dot', label: 'Gel / Semipermanente' },
+  { id: 'palette', label: 'Diseño personalizado' },
+  { id: 'wand_sparkles', label: 'Laminado / Belleza' },
+  { id: 'scissors', label: 'Depilación / Perfilado' },
+  { id: 'brush', label: 'Maquillaje' },
+  { id: 'droplets', label: 'Hidratación' },
+  { id: 'flower2', label: 'Spa / Bienestar' },
+  { id: 'leaf', label: 'Cuidado natural' },
+  { id: 'gem', label: 'Servicio premium' },
+  { id: 'diamond', label: 'Diamante' },
   { id: 'heart', label: 'Corazón' },
   { id: 'crown', label: 'Corona' },
+  { id: 'star', label: 'Favorito' },
+  { id: 'sun', label: 'Luminosidad' },
   { id: 'sparkles', label: 'Brillo / Arte' },
 ] as const;
 
@@ -237,6 +251,21 @@ const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
   diamond: IconDiamond,
   heart: IconHeartOutline,
   sparkles: IconSparkles,
+  eye: Eye,
+  hand: Hand,
+  footprints: Footprints,
+  paintbrush: Paintbrush,
+  circle_dot: CircleDot,
+  palette: Palette,
+  wand_sparkles: WandSparkles,
+  scissors: Scissors,
+  brush: Brush,
+  droplets: Droplets,
+  flower2: Flower2,
+  leaf: Leaf,
+  gem: Gem,
+  star: Star,
+  sun: Sun,
 };
 
 export const isCustomIconImage = (iconKey?: string): boolean => {

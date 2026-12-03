@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload } from 'lucide-react';
+import { Activity, Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
 import { BJLogo } from './BJLogo';
+import { StaffControlCenter } from './StaffControlCenter';
+import { GrowthPanel } from './GrowthPanel';
 import { LOGO_ICON_OPTIONS, SERVICE_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
 
 // La autenticación Staff se valida en el servidor (POST /api/staff/login). Aquí solo se guarda el token de sesión.
@@ -18,7 +20,6 @@ const CONTENT_SECTIONS: Array<{ title: string; description: string; fields: Arra
       { key: 'hero_title_highlight', label: 'Titular destacado (en rosa)' },
       { key: 'hero_subtitle', label: 'Subtítulo', multiline: true },
       { key: 'hero_cta_booking', label: 'Botón de cita' },
-      { key: 'hero_cta_instagram', label: 'Texto del botón de contacto' }
     ]
   },
   {
@@ -52,11 +53,10 @@ const CONTENT_SECTIONS: Array<{ title: string; description: string; fields: Arra
     ]
   },
   {
-    title: 'Redes sociales',
-    description: 'Botón de contacto (WhatsApp) de la portada.',
+    title: 'Contacto por WhatsApp',
+    description: 'Personaliza el texto del botón de la portada. El número y el destino se toman de Configuración > WhatsApp del agente virtual; no hace falta pegar un enlace.',
     fields: [
-      { key: 'instagram_handle', label: 'Texto del botón de WhatsApp' },
-      { key: 'instagram_url', label: 'Enlace de WhatsApp (https://wa.me/34…)' }
+      { key: 'hero_cta_whatsapp', label: 'Texto del botón de WhatsApp' }
     ]
   }
 ];
@@ -147,7 +147,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
   const [pinLoading, setPinLoading] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('config');
+  const [activeTab, setActiveTab] = useState<'cabina' | 'growth' | 'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('cabina');
   const [selectedTech, setSelectedTech] = useState<string>('all');
   const [selectedDesignModal, setSelectedDesignModal] = useState<CustomDesign | null>(null);
 
@@ -163,7 +163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [crmInvoices, setCrmInvoices] = useState<any[]>([]);
   const [crmSection, setCrmSection] = useState<'clientes' | 'facturas'>('clientes');
   const [crmSearch, setCrmSearch] = useState('');
-  const [customerForm, setCustomerForm] = useState<any>({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '' });
+  const [customerForm, setCustomerForm] = useState<any>({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' });
   const [showCustomerForm, setShowCustomerForm] = useState(false);
   const [invoiceForm, setInvoiceForm] = useState<any>({ customerId: '', issuerName: '', issuerTaxId: '', issuerAddress: '', issuerPostalCode: '', issuerCity: '', issuerEmail: '', customerName: '', customerTaxId: '', customerAddress: '', customerPostalCode: '', customerCity: '', customerEmail: '', description: 'Servicios de manicura', quantity: 1, unitPrice: 0, taxRate: 21, issueDate: new Date().toISOString().slice(0, 10), status: 'Borrador', paymentMethod: '', notes: '' });
   const [crmMessage, setCrmMessage] = useState('');
@@ -172,6 +172,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [confirmServices, setConfirmServices] = useState<string[]>([]);
   const [confirmAddons, setConfirmAddons] = useState<string[]>([]);
   const [confirmSpecialist, setConfirmSpecialist] = useState<string>("any");
+  const [blockedDateInput, setBlockedDateInput] = useState('');
+  const [blockedStartInput, setBlockedStartInput] = useState('14:00');
+  const [blockedEndInput, setBlockedEndInput] = useState('16:00');
+  const [vacationStartInput, setVacationStartInput] = useState('');
+  const [vacationEndInput, setVacationEndInput] = useState('');
 
   // Contenidos de la web
   const [siteContent, setSiteContent] = useState<Record<string, string>>({});
@@ -376,15 +381,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  // Normaliza iconos personalizados a WebP de 512 px para ahorrar SQLite y ancho de banda móvil.
   const readIconFile = (file: File | undefined, onLoad: (dataUrl: string) => void) => {
     if (!file) return;
-    if (file.size > 1500000) {
-      alert('La imagen del icono no debe superar 1,5 MB.');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      alert('Usa una imagen PNG, JPG o WebP.');
+      return;
+    }
+    if (file.size > 5000000) {
+      alert('La imagen original no debe superar 5 MB.');
       return;
     }
     const reader = new FileReader();
+    reader.onerror = () => alert('No se pudo leer la imagen. Prueba con otro archivo.');
     reader.onload = () => {
-      if (typeof reader.result === 'string') onLoad(reader.result);
+      if (typeof reader.result !== 'string') return;
+      const image = document.createElement("img");
+      image.onerror = () => alert('El archivo no contiene una imagen válida.');
+      image.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        if (!context) { alert('No se pudo procesar la imagen en este dispositivo.'); return; }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const webp = canvas.toDataURL('image/webp', 0.82);
+        onLoad(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'));
+      };
+      image.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
@@ -521,7 +546,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     const result = await apiService.saveCrmCustomer(customerForm);
     if (!result?.success) { setCrmMessage(result?.error || 'No se pudo guardar el cliente.'); return; }
-    setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '' });
+    setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' });
     setShowCustomerForm(false);
     setCrmCustomers(await apiService.getCrmCustomers());
     setCrmMessage('Ficha de cliente guardada.');
@@ -612,7 +637,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#FDEEF3] pb-24 lg:pb-12 px-4 lg:px-12 py-8">
+    <div className="min-h-screen bg-[#FDEEF3] pb-24 lg:pb-12 px-3 sm:px-4 lg:px-12 py-5 sm:py-8 overflow-x-hidden">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <div>
@@ -630,8 +655,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-8 bg-[#FDEEF3] p-2 rounded-2xl overflow-x-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-6 sm:mb-8 bg-[#FDEEF3] p-2 rounded-2xl">
           {[
+            { id: 'cabina', label: 'Centro de control', icon: Activity },
+            { id: 'growth', label: 'Ofertas y campañas', icon: Sparkles },
             { id: 'config', label: 'Configuración', icon: Settings },
             { id: 'contenidos', label: 'Contenidos', icon: FileText },
             { id: 'galeria', label: 'Galería', icon: Image },
@@ -648,7 +675,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 whitespace-nowrap relative ${
+                className={`min-h-11 w-full sm:w-auto justify-center sm:justify-start px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all flex items-center gap-2 whitespace-nowrap relative ${
                   activeTab === tab.id ? 'bg-[#2B0F1E] text-[#FDEEF3] shadow-sm' : 'text-[#2B0F1E]/70 hover:text-[#2B0F1E]'
                 }`}
               >
@@ -664,6 +691,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             );
           })}
         </div>
+
+        {/* OFERTAS, BONOS REGALO Y CAMPAÑAS */}
+        {activeTab === 'growth' && <GrowthPanel />}
+
+        {/* CENTRO DE CONTROL DE CABINA */}
+        {activeTab === 'cabina' && (
+          <StaffControlCenter
+            appointments={appointments}
+            setAppointments={setAppointments}
+            services={services}
+            specialists={specialists}
+            workingHours={salonConfig.workingHours}
+            onNavigate={(tab) => setActiveTab(tab as any)}
+          />
+        )}
 
         {/* CONFIGURACIÓN */}
         {activeTab === 'config' && (
@@ -752,12 +794,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Horarios</label>
+                  <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Horario mostrado en la web (texto)</label>
                   <textarea
                     value={editingConfig.hours}
                     onChange={(e) => setEditingConfig({...editingConfig, hours: e.target.value})}
+                    placeholder="Lunes a viernes: 09:00–19:00 · Sábados: 09:00–13:00"
                     className="w-full px-4 py-3 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E0407F] min-h-20"
                   />
+                  <p className="mt-1.5 text-[11px] text-neutral-500">Es solo un texto informativo. El horario que utiliza el agente para ofrecer citas se configura día por día en «Horario operativo».</p>
                 </div>
 
                 <div className="rounded-2xl border border-neutral-200 p-5 space-y-4">
@@ -767,7 +811,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div className="space-y-2">
                     {editingConfig.workingHours.map((item, index) => (
-                      <div key={item.day} className="grid grid-cols-[90px_1fr_1fr_auto] gap-2 items-center">
+                      <div key={item.day} className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[90px_1fr_1fr_auto] gap-1 sm:gap-2 items-center">
                         <span className="text-xs font-semibold">{item.day}</span>
                         <input type="time" value={item.open} disabled={!item.enabled}
                           onChange={(e) => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, open:e.target.value} : h)}))}
@@ -783,27 +827,76 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Bloqueos de agenda</label>
-                    <textarea
-                      value={editingConfig.blockedSlots.join('\n')}
-                      onChange={(e) => setEditingConfig({...editingConfig, blockedSlots: e.target.value.split('\n').map(v => v.trim()).filter(Boolean)})}
-                      placeholder="2026-10-02 14:00-16:00\n2026-10-05"
-                      className="w-full px-4 py-3 border rounded-xl min-h-24 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Vacaciones / días cerrados</label>
-                    <textarea
-                      value={editingConfig.vacations.join('\n')}
-                      onChange={(e) => setEditingConfig({...editingConfig, vacations: e.target.value.split('\n').map(v => v.trim()).filter(Boolean)})}
-                      placeholder="2026-08-10\n2026-08-11"
-                      className="w-full px-4 py-3 border rounded-xl min-h-24 text-xs font-mono"
-                    />
-                  </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                  <strong>Importante:</strong> estos horarios, bloqueos y cierres se aplican al cálculo de disponibilidad del agente de WhatsApp (n8n). El formulario público de la web envía solicitudes para revisión; no consulta todavía estos bloqueos, así que Staff debe revisar y confirmar cada petición.
                 </div>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  <section className="rounded-2xl border border-neutral-200 p-4 sm:p-5 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#2B0F1E]">Bloqueos de agenda</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-neutral-600">Reserva un tramo del día en el que no se deben ofrecer citas. Por ejemplo, una gestión personal de 14:00 a 16:00. No cierra el resto del día.</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr] gap-2">
+                      <label className="text-xs font-semibold text-neutral-600">Día
+                        <input type="date" value={blockedDateInput} onChange={e => setBlockedDateInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Desde
+                        <input type="time" value={blockedStartInput} onChange={e => setBlockedStartInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Hasta
+                        <input type="time" value={blockedEndInput} onChange={e => setBlockedEndInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                    </div>
+                    <button type="button" onClick={() => {
+                      if (!blockedDateInput) { alert('Selecciona el día del bloqueo.'); return; }
+                      if (!blockedStartInput || !blockedEndInput || blockedEndInput <= blockedStartInput) { alert('La hora de fin debe ser posterior a la hora de inicio.'); return; }
+                      const entry = `${blockedDateInput} ${blockedStartInput}-${blockedEndInput}`;
+                      setEditingConfig(prev => ({ ...prev, blockedSlots: prev.blockedSlots.includes(entry) ? prev.blockedSlots : [...prev.blockedSlots, entry].sort() }));
+                      setBlockedDateInput('');
+                    }} className="w-full sm:w-auto min-h-11 rounded-xl bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white">Añadir bloqueo</button>
+                    <div className="space-y-2">
+                      {editingConfig.blockedSlots.length === 0 ? <p className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">No hay tramos bloqueados.</p> : editingConfig.blockedSlots.map((entry, index) => (
+                        <div key={`${entry}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3 py-2">
+                          <span className="min-w-0 break-words text-xs font-medium text-neutral-700">{entry}</span>
+                          <button type="button" aria-label={`Eliminar bloqueo ${entry}`} onClick={() => setEditingConfig(prev => ({ ...prev, blockedSlots: prev.blockedSlots.filter((_, i) => i !== index) }))} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
 
+                  <section className="rounded-2xl border border-neutral-200 p-4 sm:p-5 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#2B0F1E]">Vacaciones / días cerrados</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-neutral-600">Marca uno o varios días completos en los que el salón no abre. Durante esos días el agente no ofrecerá ninguna cita. Para una pausa de unas horas, utiliza «Bloqueos de agenda».</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="text-xs font-semibold text-neutral-600">Desde el día
+                        <input type="date" value={vacationStartInput} onChange={e => { setVacationStartInput(e.target.value); if (!vacationEndInput) setVacationEndInput(e.target.value); }} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                      <label className="text-xs font-semibold text-neutral-600">Hasta el día (incluido)
+                        <input type="date" min={vacationStartInput || undefined} value={vacationEndInput} onChange={e => setVacationEndInput(e.target.value)} className="mt-1 w-full min-h-11 rounded-xl border border-neutral-300 px-3 text-sm" />
+                      </label>
+                    </div>
+                    <button type="button" onClick={() => {
+                      if (!vacationStartInput || !vacationEndInput || vacationEndInput < vacationStartInput) { alert('Selecciona un intervalo de fechas válido.'); return; }
+                      const start = new Date(`${vacationStartInput}T12:00:00Z`);
+                      const end = new Date(`${vacationEndInput}T12:00:00Z`);
+                      const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+                      if (days > 366) { alert('El intervalo no puede superar 366 días.'); return; }
+                      const additions = Array.from({ length: days }, (_, i) => new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10));
+                      setEditingConfig(prev => ({ ...prev, vacations: [...new Set([...prev.vacations, ...additions])].sort() }));
+                      setVacationStartInput(''); setVacationEndInput('');
+                    }} className="w-full sm:w-auto min-h-11 rounded-xl bg-[#2B0F1E] px-4 py-2 text-xs font-bold text-white">Añadir días cerrados</button>
+                    <div className="space-y-2">
+                      {editingConfig.vacations.length === 0 ? <p className="rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">No hay vacaciones ni días cerrados.</p> : editingConfig.vacations.map((date, index) => (
+                        <div key={`${date}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-neutral-50 px-3 py-2">
+                          <span className="text-xs font-medium text-neutral-700">{new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))}</span>
+                          <button type="button" aria-label={`Eliminar día cerrado ${date}`} onClick={() => setEditingConfig(prev => ({ ...prev, vacations: prev.vacations.filter((_, i) => i !== index) }))} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-xs font-bold text-[#2B0F1E] mb-2 uppercase">Color Primario</label>
@@ -899,7 +992,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             {/* ICONOS DEL LOGO Y DE LOS SERVICIOS */}
-            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-8 space-y-8">
+            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
               <div>
                 <h2 className="font-display text-2xl font-bold text-[#2B0F1E]">Iconos de la Web (Logo y Servicios)</h2>
                 <p className="text-xs text-neutral-500 mt-1">
@@ -908,7 +1001,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Selector de icono / imagen del Logo */}
-              <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-center p-5 rounded-2xl bg-[#FFF7FA] border border-[#E3C77A]/60">
+              <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 sm:gap-6 items-center p-3 sm:p-5 rounded-2xl bg-[#FFF7FA] border border-[#E3C77A]/60">
                 <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-[#E3C77A]/50">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-2">Vista previa Logo</span>
                   <div className="scale-75 origin-center">
@@ -919,12 +1012,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[#2B0F1E] uppercase">Emblema / Icono del Logo</label>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3C77A] bg-white text-[11px] font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
+                    <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E3C77A] bg-white text-xs font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
                       <Upload className="w-3.5 h-3.5 text-[#E0407F]" />
                       <span>Subir imagen propia</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp"
                         className="hidden"
                         onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingConfig({ ...editingConfig, logo: url }))}
                       />
@@ -939,7 +1032,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setEditingConfig({ ...editingConfig, logo: opt.id })}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
+                          className={`flex min-h-12 items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
                             active
                               ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A] ring-1 ring-[#E0407F]'
                               : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#E3C77A]'
@@ -1000,7 +1093,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {services.map((svc) => {
                       const currentIcon = svc.icon || '';
                       return (
-                        <div key={svc.id} className="p-4 rounded-2xl border border-neutral-200 bg-neutral-50/50 space-y-3">
+                        <div key={svc.id} className="p-3 sm:p-4 rounded-2xl border border-neutral-200 bg-neutral-50/50 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                               <span className="w-11 h-11 rounded-full bg-[#F9C9DA]/60 border border-[#E3C77A] flex items-center justify-center text-[#14101A] overflow-hidden shrink-0">
@@ -1011,19 +1104,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <p className="text-[11px] text-neutral-500">Categoría: {svc.category || 'general'}</p>
                               </div>
                             </div>
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-[11px] font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
+                            <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
                               <Upload className="w-3.5 h-3.5 text-[#E0407F]" />
-                              <span>Subir icono propio</span>
+                              <span>Subir icono personalizado</span>
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/png,image/jpeg,image/webp"
                                 className="hidden"
                                 onChange={(e) => readIconFile(e.target.files?.[0], (url) => handleQuickServiceIconChange(svc, url))}
                               />
                             </label>
+                            {isCustomIconImage(currentIcon) && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickServiceIconChange(svc, '')}
+                                className="min-h-11 w-full sm:w-auto rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
+                              >
+                                Usar icono automático
+                              </button>
+                            )}
                           </div>
 
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                             {SERVICE_ICON_OPTIONS.map((opt) => {
                               const isSelected = currentIcon === opt.id || (!currentIcon && renderBeautyIcon('', '', svc.category) && opt.id === (svc.category === 'manicura' ? 'manicure' : svc.category === 'pedicura' ? 'pedicure' : svc.category === 'cejas' ? 'brows' : 'sparkles'));
                               return (
@@ -1032,7 +1134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   title={opt.label}
                                   onClick={() => handleQuickServiceIconChange(svc, opt.id)}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors ${
+                                  className={`flex min-h-12 items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs font-medium transition-colors ${
                                     isSelected
                                       ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A] font-semibold'
                                       : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A]'
@@ -1041,7 +1143,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <span className="w-4 h-4 flex items-center justify-center">
                                     {renderBeautyIcon(opt.id, 'w-4 h-4')}
                                   </span>
-                                  <span>{opt.label}</span>
+                                  <span className="leading-tight">{opt.label}</span>
                                 </button>
                               );
                             })}
@@ -1176,7 +1278,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <p className="text-xs text-white/80 leading-relaxed">{siteContent.hero_subtitle || contentDefaults.hero_subtitle}</p>
                     <div className="flex flex-wrap gap-2">
                       <span className="px-3 py-2 bg-[#E0407F] text-[#111111] font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_booking || contentDefaults.hero_cta_booking}</span>
-                      <span className="px-3 py-2 border border-[#F27AA8]/70 font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_instagram || contentDefaults.hero_cta_instagram}</span>
+                      <span className="px-3 py-2 border border-[#F27AA8]/70 font-bold text-[10px] uppercase tracking-widest rounded-lg">{siteContent.hero_cta_whatsapp || contentDefaults.hero_cta_whatsapp}</span>
                     </div>
                   </div>
                   <div className="rounded-3xl bg-white border border-[#E0407F]/25 p-6 space-y-2">
@@ -1209,7 +1311,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     onChange={handlePhotoUpload}
                     className="hidden"
                   />
@@ -1288,6 +1390,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 rows={3}
                                 className="px-3 py-2 border border-neutral-300 rounded-lg text-xs w-full min-w-56"
                               />
+                              <div className="grid grid-cols-2 gap-2">
+                                <label className="text-[10px] font-semibold text-neutral-600">Categoría
+                                  <select value={editingService.category || 'diseno_personalizado'} onChange={(e) => setEditingService({ ...editingService, category: e.target.value })} className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-2 py-2 text-xs">
+                                    <option value="cejas">Cejas y pestañas</option>
+                                    <option value="manicura">Manicura</option>
+                                    <option value="pedicura">Pedicura</option>
+                                    <option value="diseno_personalizado">Diseño personalizado</option>
+                                    <option value="tratamientos">Tratamientos</option>
+                                    <option value="maquillaje">Maquillaje</option>
+                                    <option value="spa">Spa y bienestar</option>
+                                  </select>
+                                </label>
+                                <label className="text-[10px] font-semibold text-neutral-600">Orden en la web
+                                  <input type="number" min="0" value={editingService.sortOrder ?? 0} onChange={(e) => setEditingService({ ...editingService, sortOrder: Number(e.target.value) || 0 })} className="mt-1 w-full rounded-lg border border-neutral-300 px-2 py-2 text-xs" />
+                                </label>
+                              </div>
+                              <label className="flex items-center gap-2 text-[11px] font-medium text-neutral-600">
+                                <input type="checkbox" checked={Boolean(editingService.featured)} onChange={(e) => setEditingService({ ...editingService, featured: e.target.checked })} />
+                                Marcar como destacado
+                              </label>
                               <div className="p-2.5 rounded-xl bg-[#FFF7FA] border border-[#E3C77A]/60 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#2B0F1E] uppercase">Icono del servicio</span>
@@ -1296,13 +1418,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     <span>Subir imagen</span>
                                     <input
                                       type="file"
-                                      accept="image/*"
+                                      accept="image/png,image/jpeg,image/webp"
                                       className="hidden"
                                       onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingService({ ...editingService, icon: url }))}
                                     />
                                   </label>
                                 </div>
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="mb-2 flex items-center gap-3 rounded-xl border border-[#E3C77A]/60 bg-white p-3">
+                                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FDEEF3] text-[#A32A5F]">
+                                    {renderBeautyIcon(editingService.icon, 'w-7 h-7', editingService.category)}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Vista previa</p>
+                                    <p className="truncate text-xs font-semibold text-[#2B0F1E]">
+                                      {SERVICE_ICON_OPTIONS.find(opt => opt.id === editingService.icon)?.label || (isCustomIconImage(editingService.icon) ? 'Imagen personalizada' : 'Icono automático')}
+                                    </p>
+                                  </div>
+                                  <button type="button" onClick={() => setEditingService({ ...editingService, icon: '' })} className="ml-auto rounded-lg px-2 py-1 text-[10px] font-semibold text-neutral-500 hover:bg-neutral-100">Por categoría</button>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                   {SERVICE_ICON_OPTIONS.map((opt) => {
                                     const active = (editingService.icon || '') === opt.id;
                                     return (
@@ -1310,14 +1444,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         key={opt.id}
                                         type="button"
                                         title={opt.label}
+                                        aria-pressed={active}
                                         onClick={() => setEditingService({ ...editingService, icon: opt.id })}
-                                        className={`p-1.5 rounded-lg border transition-colors ${
-                                          active
-                                            ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A]'
-                                            : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A]'
-                                        }`}
+                                        className={`flex min-h-[58px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${active ? 'border-[#E0407F] bg-[#FDEEF3] text-[#2B0F1E] ring-1 ring-[#E0407F]/30' : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#E3C77A] hover:bg-[#FFF7FA]'}`}
                                       >
-                                        {renderBeautyIcon(opt.id, 'w-4 h-4')}
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDEEF3] text-[#A32A5F]">
+                                          {renderBeautyIcon(opt.id, 'w-5 h-5')}
+                                        </span>
+                                        <span className="text-[10px] font-semibold leading-tight">{opt.label}</span>
                                       </button>
                                     );
                                   })}
@@ -1425,7 +1559,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {specialists.map(spec => (
                 <div key={spec.id} className="bg-white rounded-2xl border border-[#E0407F]/30 p-6 space-y-4">
-                  <div className="text-4xl text-center mb-3">{spec.photo}</div>
+                  <div className="flex h-20 items-center justify-center text-4xl text-center mb-3">
+                    {String(spec.photo || '').startsWith('data:image/') || /^https?:\/\//i.test(String(spec.photo || ''))
+                      ? <img src={spec.photo} alt="" className="h-20 w-20 rounded-full border border-[#E3C77A] object-cover" />
+                      : <span>{spec.photo || '💅'}</span>}
+                  </div>
                   {editingSpecialist?.id === spec.id ? (
                     <div className="space-y-3">
                       <input
@@ -1440,6 +1578,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={editingSpecialist.role}
                         onChange={(e) => setEditingSpecialist({...editingSpecialist, role: e.target.value})}
                         placeholder="Cargo"
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={editingSpecialist.photo || ''}
+                        onChange={(e) => setEditingSpecialist({ ...editingSpecialist, photo: e.target.value })}
+                        placeholder="Emoji o URL de la foto"
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
+                      />
+                      <textarea
+                        value={editingSpecialist.description || ''}
+                        onChange={(e) => setEditingSpecialist({ ...editingSpecialist, description: e.target.value })}
+                        placeholder="Descripción que se mostrará en el perfil"
+                        rows={3}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-xs"
                       />
                       <div className="flex gap-2">
@@ -1470,21 +1622,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <p className="text-xs text-neutral-500 text-center">{spec.role}</p>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          onClick={() => setEditingSpecialist(spec)}
-                          className="flex-1 px-3 py-2 bg-neutral-100 text-[#2B0F1E] rounded-lg text-xs font-bold hover:bg-neutral-200"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const deleted = await apiService.deleteSpecialist(spec.id);
-                            if (deleted?.success) setSpecialists(prev => prev.filter(s => s.id !== spec.id));
-                          }}
-                          className="flex-1 px-3 py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-200"
-                        >
-                          Eliminar
-                        </button>
+                        {spec.id === 'any' ? (
+                          <p className="w-full rounded-lg bg-neutral-50 px-3 py-2 text-center text-[10px] text-neutral-500">
+                            Especialista del sistema: mantiene activa la asignación automática de citas.
+                          </p>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setEditingSpecialist(spec)}
+                              className="flex-1 px-3 py-2 bg-neutral-100 text-[#2B0F1E] rounded-lg text-xs font-bold hover:bg-neutral-200"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm('¿Desactivar esta especialista? Las citas existentes se conservarán.')) return;
+                                const deleted = await apiService.deleteSpecialist(spec.id);
+                                if (deleted?.success) setSpecialists(prev => prev.filter(s => s.id !== spec.id));
+                              }}
+                              className="flex-1 px-3 py-2 bg-rose-100 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-200"
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
                       </div>
                     </>
                   )}
@@ -1586,7 +1747,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             {crmMessage && <div role="status" className="p-3 rounded-xl bg-[#E0407F]/15 text-[#2B0F1E] text-sm">{crmMessage}</div>}
             {crmSection === 'clientes' && <div className="space-y-4">
-              <div className="flex flex-wrap gap-3 items-center justify-between"><div className="relative flex-1 min-w-52"><Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400"/><input value={crmSearch} onChange={e => setCrmSearch(e.target.value)} placeholder="Buscar por nombre, teléfono o email" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm"/></div><button onClick={() => setShowCustomerForm(v => !v)} className="px-4 py-2.5 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold flex items-center gap-2"><UserPlus className="w-4 h-4"/> Nuevo cliente</button></div>
+              <div className="flex flex-wrap gap-3 items-center justify-between"><div className="relative flex-1 min-w-52"><Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400"/><input value={crmSearch} onChange={e => setCrmSearch(e.target.value)} placeholder="Buscar por nombre, teléfono o email" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm"/></div><button onClick={() => { setCustomerForm({ name: '', phone: '', email: '', taxId: '', address: '', postalCode: '', city: '', notes: '', marketingConsent: false, marketingConsentSource: 'Formulario' }); setShowCustomerForm(v => !v); }} className="px-4 py-2.5 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold flex items-center gap-2"><UserPlus className="w-4 h-4"/> Nuevo cliente</button></div>
               {showCustomerForm && <form onSubmit={saveCrmCustomer} className="bg-white border border-[#E0407F]/30 rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <input required placeholder="Nombre y apellidos *" value={customerForm.name} onChange={e => setCustomerForm({...customerForm,name:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <input placeholder="Teléfono" value={customerForm.phone} onChange={e => setCustomerForm({...customerForm,phone:e.target.value})} className="p-3 border rounded-xl text-sm"/>
@@ -1596,11 +1757,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <input placeholder="Código postal" value={customerForm.postalCode} onChange={e => setCustomerForm({...customerForm,postalCode:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <input placeholder="Localidad" value={customerForm.city} onChange={e => setCustomerForm({...customerForm,city:e.target.value})} className="p-3 border rounded-xl text-sm"/>
                 <textarea placeholder="Notas internas" value={customerForm.notes} onChange={e => setCustomerForm({...customerForm,notes:e.target.value})} className="p-3 border rounded-xl text-sm sm:col-span-2"/>
+                <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <label className="flex items-start gap-2 text-xs text-amber-950"><input type="checkbox" checked={!!customerForm.marketingConsent} onChange={e => setCustomerForm({...customerForm,marketingConsent:e.target.checked})} className="mt-0.5"/><span><strong>Consentimiento comercial:</strong> esta persona ha autorizado expresamente recibir novedades y promociones por los canales indicados. No marcar sin autorización.</span></label>
+                  {customerForm.marketingConsent && <select value={customerForm.marketingConsentSource || 'Formulario'} onChange={e=>setCustomerForm({...customerForm,marketingConsentSource:e.target.value})} className="w-full rounded-lg border p-2 text-xs"><option>Formulario</option><option>Consentimiento verbal registrado</option><option>Email</option><option>Otro medio documentado</option></select>}
+                  <p className="text-[10px] text-amber-800">Si retira el consentimiento, desmarca la casilla y deja de incluirse en futuras campañas.</p>
+                </div>
                 <div className="flex gap-2 items-center"><button type="submit" className="px-4 py-3 bg-[#2B0F1E] text-white rounded-xl text-xs font-bold">{customerForm.id ? 'Guardar cambios' : 'Guardar cliente'}</button><button type="button" onClick={() => setShowCustomerForm(false)} className="px-4 py-3 bg-neutral-100 rounded-xl text-xs">Cerrar</button></div>
               </form>}
-              <div className="bg-white rounded-2xl border border-neutral-200 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-[#FDEEF3] text-[10px] uppercase text-[#2B0F1E]"><tr><th className="p-4">Cliente</th><th className="p-4">Contacto</th><th className="p-4">Citas</th><th className="p-4">Última cita</th><th className="p-4">Gasto completado</th><th className="p-4">Acción</th></tr></thead><tbody className="divide-y">
-                {crmCustomers.filter(c => [c.name,c.phone,c.email].some(v => String(v || '').toLowerCase().includes(crmSearch.toLowerCase()))).map(c => <tr key={c.id}><td className="p-4 font-semibold">{c.name}</td><td className="p-4 text-xs">{c.phone}<br/>{c.email}</td><td className="p-4">{c.appointmentCount || 0}</td><td className="p-4">{c.lastAppointment || '—'}</td><td className="p-4">{Number(c.completedSpend || 0).toFixed(2)} €</td><td className="p-4"><div className="flex gap-3"><button onClick={() => { setCustomerForm({...c}); setShowCustomerForm(true); }} className="text-neutral-600 font-bold text-xs">Editar</button><button onClick={() => { setInvoiceForm((prev: any) => ({...prev, customerId:c.id, customerName:c.name, customerTaxId:c.taxId || '', customerAddress:c.address || '', customerPostalCode:c.postalCode || '', customerCity:c.city || '', customerEmail:c.email || '', issuerName:salonConfig.name || ''})); setCrmSection('facturas'); }} className="text-[#A32A5F] font-bold text-xs">Crear factura</button></div></td></tr>)}
-                {crmCustomers.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-neutral-400">No hay clientes todavía. Se importarán automáticamente los contactos de las citas guardadas.</td></tr>}
+              <div className="bg-white rounded-2xl border border-neutral-200 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-[#FDEEF3] text-[10px] uppercase text-[#2B0F1E]"><tr><th className="p-4">Cliente</th><th className="p-4">Contacto</th><th className="p-4">Citas</th><th className="p-4">Última cita</th><th className="p-4">Gasto completado</th><th className="p-4">Marketing</th><th className="p-4">Acción</th></tr></thead><tbody className="divide-y">
+                {crmCustomers.filter(c => [c.name,c.phone,c.email].some(v => String(v || '').toLowerCase().includes(crmSearch.toLowerCase()))).map(c => <tr key={c.id}><td className="p-4 font-semibold">{c.name}</td><td className="p-4 text-xs">{c.phone}<br/>{c.email}</td><td className="p-4">{c.appointmentCount || 0}</td><td className="p-4">{c.lastAppointment || '—'}</td><td className="p-4">{Number(c.completedSpend || 0).toFixed(2)} €</td><td className="p-4 text-xs">{c.marketingConsent ? <span className="text-emerald-700 font-semibold">Autorizado</span> : <span className="text-neutral-400">No autorizado</span>}</td><td className="p-4"><div className="flex gap-3"><button onClick={() => { setCustomerForm({...c}); setShowCustomerForm(true); }} className="text-neutral-600 font-bold text-xs">Editar</button><button onClick={() => { setInvoiceForm((prev: any) => ({...prev, customerId:c.id, customerName:c.name, customerTaxId:c.taxId || '', customerAddress:c.address || '', customerPostalCode:c.postalCode || '', customerCity:c.city || '', customerEmail:c.email || '', issuerName:salonConfig.name || ''})); setCrmSection('facturas'); }} className="text-[#A32A5F] font-bold text-xs">Crear factura</button></div></td></tr>)}
+                {crmCustomers.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-neutral-400">No hay clientes todavía. Se importarán automáticamente los contactos de las citas guardadas.</td></tr>}
               </tbody></table></div>
             </div>}
             {crmSection === 'facturas' && <div className="space-y-4">
@@ -1961,4 +2127,3 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
-
