@@ -315,8 +315,10 @@ const SITE_CONTENT_DEFAULTS = {
   closing_title: 'Reserva tu cita',
   closing_subtitle: 'Calidad en cada servicio · Tu belleza, nuestra prioridad',
   closing_cta_booking: 'Solicitar cita',
-  instagram_handle: 'WhatsApp 614 118 598',
-  instagram_url: 'https://wa.me/34614118598'
+  instagram_handle: '',
+  instagram_url: '',
+  facebook_url: '',
+  tiktok_url: ''
 };
 const SITE_CONTENT_MAX_LENGTH = 1000;
 
@@ -353,8 +355,8 @@ app.put('/api/content', requireStaff, async (req, res) => {
       if (typeof raw !== 'string') return res.status(400).json({ error: `El campo ${key} debe ser texto` });
       const value = raw.trim();
       if (value.length > SITE_CONTENT_MAX_LENGTH) return res.status(400).json({ error: `El campo ${key} supera ${SITE_CONTENT_MAX_LENGTH} caracteres` });
-      if (key === 'instagram_url' && value && !/^https:\/\/[^\s]+$/i.test(value)) {
-        return res.status(400).json({ error: 'La URL de Instagram debe empezar por https://' });
+      if (['instagram_url', 'facebook_url', 'tiktok_url'].includes(key) && value && !/^https:\/\/[^\s]+$/i.test(value)) {
+        return res.status(400).json({ error: 'Los enlaces de redes sociales deben empezar por https://' });
       }
       updates.push([key, value]);
     }
@@ -502,6 +504,7 @@ const initDatabase = async () => {
         nailLengths TEXT,
         nailStyles TEXT,
         products TEXT,
+        dashboardModules TEXT,
         updatedAt TEXT
       )
     `);
@@ -516,6 +519,7 @@ const initDatabase = async () => {
     await ensureColumn('salón_config', 'nailLengths', 'TEXT');
     await ensureColumn('salón_config', 'nailStyles', 'TEXT');
     await ensureColumn('salón_config', 'products', 'TEXT');
+    await ensureColumn('salón_config', 'dashboardModules', 'TEXT');
     await ensureColumn('salón_config', 'legalTitular', 'TEXT');
     await ensureColumn('salón_config', 'legalNif', 'TEXT');
     await ensureColumn('salón_config', 'legalAddress', 'TEXT');
@@ -1352,13 +1356,13 @@ app.get('/api/staff/config', requireStaff, async (req, res) => {
 
 app.put('/api/config', requireStaff, async (req, res) => {
   try {
-    const { name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic, workingHours, blockedSlots, vacations, nailShapes, nailLengths, nailStyles, products, legalTitular, legalNif, legalAddress, legalEmail, legalPhone, legalRegistry, legalCustomNotice, privacyCustomText, cookiesCustomText } = req.body;
+    const { name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic, workingHours, blockedSlots, vacations, nailShapes, nailLengths, nailStyles, products, dashboardModules, legalTitular, legalNif, legalAddress, legalEmail, legalPhone, legalRegistry, legalCustomNotice, privacyCustomText, cookiesCustomText } = req.body;
     const existing = await dbGet('SELECT id FROM salón_config WHERE id = ?', ['main']);
-    const values = [name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic === undefined ? 1 : (calendarPublic ? 1 : 0), JSON.stringify(workingHours ?? []), JSON.stringify(blockedSlots ?? []), JSON.stringify(vacations ?? []), JSON.stringify(nailShapes ?? []), JSON.stringify(nailLengths ?? []), JSON.stringify(nailStyles ?? []), JSON.stringify(products ?? []), legalTitular ?? '', legalNif ?? '', legalAddress ?? '', legalEmail ?? '', legalPhone ?? '', legalRegistry ?? '', legalCustomNotice ?? '', privacyCustomText ?? '', cookiesCustomText ?? '', new Date().toISOString()];
+    const values = [name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic === undefined ? 1 : (calendarPublic ? 1 : 0), JSON.stringify(workingHours ?? []), JSON.stringify(blockedSlots ?? []), JSON.stringify(vacations ?? []), JSON.stringify(nailShapes ?? []), JSON.stringify(nailLengths ?? []), JSON.stringify(nailStyles ?? []), JSON.stringify(products ?? []), JSON.stringify(Array.isArray(dashboardModules) ? dashboardModules : []), legalTitular ?? '', legalNif ?? '', legalAddress ?? '', legalEmail ?? '', legalPhone ?? '', legalRegistry ?? '', legalCustomNotice ?? '', privacyCustomText ?? '', cookiesCustomText ?? '', new Date().toISOString()];
     if (existing) {
-      await dbRun('UPDATE salón_config SET name=?, description=?, phone=?, email=?, address=?, hours=?, logo=?, coverPhoto=?, primaryColor=?, accentColor=?, backgroundColor=?, whatsapp=?, calendarPublic=?, workingHours=?, blockedSlots=?, vacations=?, nailShapes=?, nailLengths=?, nailStyles=?, products=?, legalTitular=?, legalNif=?, legalAddress=?, legalEmail=?, legalPhone=?, legalRegistry=?, legalCustomNotice=?, privacyCustomText=?, cookiesCustomText=?, updatedAt=? WHERE id=?', [...values, 'main']);
+      await dbRun('UPDATE salón_config SET name=?, description=?, phone=?, email=?, address=?, hours=?, logo=?, coverPhoto=?, primaryColor=?, accentColor=?, backgroundColor=?, whatsapp=?, calendarPublic=?, workingHours=?, blockedSlots=?, vacations=?, nailShapes=?, nailLengths=?, nailStyles=?, products=?, dashboardModules=?, legalTitular=?, legalNif=?, legalAddress=?, legalEmail=?, legalPhone=?, legalRegistry=?, legalCustomNotice=?, privacyCustomText=?, cookiesCustomText=?, updatedAt=? WHERE id=?', [...values, 'main']);
     } else {
-      await dbRun('INSERT INTO salón_config (id,name,description,phone,email,address,hours,logo,coverPhoto,primaryColor,accentColor,backgroundColor,whatsapp,calendarPublic,workingHours,blockedSlots,vacations,nailShapes,nailLengths,nailStyles,products,legalTitular,legalNif,legalAddress,legalEmail,legalPhone,legalRegistry,legalCustomNotice,privacyCustomText,cookiesCustomText,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ['main', ...values]);
+      await dbRun('INSERT INTO salón_config (id,name,description,phone,email,address,hours,logo,coverPhoto,primaryColor,accentColor,backgroundColor,whatsapp,calendarPublic,workingHours,blockedSlots,vacations,nailShapes,nailLengths,nailStyles,products,dashboardModules,legalTitular,legalNif,legalAddress,legalEmail,legalPhone,legalRegistry,legalCustomNotice,privacyCustomText,cookiesCustomText,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ['main', ...values]);
     }
     res.json({ success: true });
   } catch (err) { console.error('Error guardando configuración:', err); res.status(500).json({ error: err.message }); }
