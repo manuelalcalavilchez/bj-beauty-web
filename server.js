@@ -302,6 +302,7 @@ const SITE_CONTENT_DEFAULTS = {
   hero_subtitle: 'Diseño y laminado de cejas · Manicura · Pedicura. Reserva tu cita en menos de un minuto.',
   hero_cta_booking: 'Solicitar cita',
   hero_cta_instagram: 'WhatsApp 614 118 598',
+  hero_cta_whatsapp: 'WhatsApp',
   services_kicker: 'Servicios',
   services_title: 'Nuestros servicios',
   services_intro: 'Cejas, manos y pies con la calidad que mereces.',
