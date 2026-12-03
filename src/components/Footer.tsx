@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Phone } from 'lucide-react';
+import { Facebook, Instagram, Music2, Phone } from 'lucide-react';
 import { IconWhatsApp } from './BeautyIcons';
 import { BJLogo } from './BJLogo';
 import { LegalAndCookies } from './LegalAndCookies';
 import {
   apiService,
   CONFIG_UPDATED_EVENT,
+  CONTENT_UPDATED_EVENT,
   formatPhoneDisplay,
   normalizeWhatsAppDigits,
 } from '../data/api';
@@ -15,6 +16,7 @@ export const Footer: React.FC = () => {
     phone: '611296406',
     whatsapp: '34614118598',
   });
+  const [socialLinks, setSocialLinks] = useState({ instagram: '', facebook: '', tiktok: '' });
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +36,22 @@ export const Footer: React.FC = () => {
       cancelled = true;
       window.removeEventListener(CONFIG_UPDATED_EVENT, loadConfig);
     };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSocialLinks = () => {
+      apiService.getContent().then(data => {
+        if (!cancelled && data?.content) setSocialLinks({
+          instagram: data.content.instagram_url || '',
+          facebook: data.content.facebook_url || '',
+          tiktok: data.content.tiktok_url || ''
+        });
+      });
+    };
+    loadSocialLinks();
+    window.addEventListener(CONTENT_UPDATED_EVENT, loadSocialLinks);
+    return () => { cancelled = true; window.removeEventListener(CONTENT_UPDATED_EVENT, loadSocialLinks); };
   }, []);
 
   const whatsappDigits = normalizeWhatsAppDigits(contactConfig.whatsapp, '34614118598');
@@ -75,9 +93,16 @@ export const Footer: React.FC = () => {
             <span className="font-semibold tabular-nums">{whatsappDisplay}</span>
           </a>
         </div>
+        {(socialLinks.instagram || socialLinks.facebook || socialLinks.tiktok) && (
+          <nav aria-label="Redes sociales" className="flex items-center justify-center gap-3">
+            {socialLinks.instagram && <a href={socialLinks.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram de BJ Beauty" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E3C77A] bg-white text-[#A32A5F] transition hover:-translate-y-0.5 hover:border-[#E0407F]"><Instagram className="h-5 w-5" /></a>}
+            {socialLinks.facebook && <a href={socialLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook de BJ Beauty" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E3C77A] bg-white text-[#A32A5F] transition hover:-translate-y-0.5 hover:border-[#E0407F]"><Facebook className="h-5 w-5" /></a>}
+            {socialLinks.tiktok && <a href={socialLinks.tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok de BJ Beauty" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E3C77A] bg-white text-[#A32A5F] transition hover:-translate-y-0.5 hover:border-[#E0407F]"><Music2 className="h-5 w-5" /></a>}
+          </nav>
+        )}
       </div>
 
-      <div className="mx-auto mt-7 flex max-w-5xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]">
+      <div className="mx-auto mt-7 flex max-w-5xl flex-col items-center gap-3 border-t border-[#E3C77A]/50 pt-5 text-center text-[11.5px] leading-relaxed text-[#4A3945]
         <LegalAndCookies />
         <p>© 2026 BJ Beauty · Estética y Bienestar · Tu belleza, nuestra pasión</p>
         <p>
