@@ -46,7 +46,7 @@ const DEFAULT_CONTENT: Record<string, string> = {
   hero_title_highlight: 'nuestra pasión.',
   hero_subtitle: 'Diseño y laminado de cejas, manicura y pedicura. Reserva tu cita en menos de un minuto.',
   hero_cta_booking: 'Solicitar cita',
-  hero_cta_whatsapp: '611 296 406',
+  hero_cta_whatsapp: 'WhatsApp',
   services_kicker: 'Servicios',
   services_title: 'Nuestros servicios',
   services_subtitle: 'Cejas, manos y pies con la calidad que mereces.',
@@ -247,7 +247,7 @@ export const HomeViewV2: React.FC<HomeViewProps> = ({ setActiveTab, onBookServic
             className="bj-whatsapp-btn flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full px-6 text-[15px] font-bold text-[#14101A] sm:h-auto sm:w-auto sm:py-3 sm:text-xl"
           >
             <IconWhatsApp className="h-6 w-6 shrink-0 text-[#14101A] sm:h-7 sm:w-7" aria-hidden="true" />
-            <span className="tabular-nums">WhatsApp {whatsappDisplay}</span>
+            <span>{c('hero_cta_whatsapp')}</span>
           </a>
         </div>
 
