@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [rama-2]
+    branches: [rama-2, main]
   pull_request:
     branches: [main]
 
