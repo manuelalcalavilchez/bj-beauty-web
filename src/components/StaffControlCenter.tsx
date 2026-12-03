@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, Plus, ShoppingBag, Trash2, UserRound, X } from 'lucide-react';
+import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Appointment } from '../types';
 import { apiService } from '../data/api';
 
@@ -11,6 +11,7 @@ type Props = {
   services: any[];
   specialists: any[];
   workingHours: WorkingHour[];
+  dashboardModules: string[];
   onNavigate: (tab: string) => void;
 };
 
@@ -19,7 +20,7 @@ const toDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth(
 const toMinutes = (time: string) => { const [h, m] = String(time || '0:0').split(':').map(Number); return h * 60 + m; };
 const money = (value: number) => `${Number(value || 0).toFixed(2).replace('.', ',')} €`;
 
-export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointments, services, specialists, workingHours, onNavigate }) => {
+export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointments, services, specialists, workingHours, dashboardModules, onNavigate }) => {
   const [selectedDate, setSelectedDate] = useState(toDateKey(new Date()));
   const [tasks, setTasks] = useState<StaffTask[]>([]);
   const [taskTitle, setTaskTitle] = useState('');
@@ -107,11 +108,17 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
 
   const modules = [
     { id: 'requests', title: 'Solicitudes', detail: 'Revisar peticiones web', icon: ClipboardList },
+    { id: 'agenda', title: 'Agenda', detail: 'Ver y gestionar citas', icon: CalendarDays },
     { id: 'crm', title: 'Clientes y facturas', detail: 'Fichas y gestión comercial', icon: UserRound },
     { id: 'servicios', title: 'Servicios', detail: 'Catálogo del salón', icon: Activity },
-    { id: 'config', title: 'Horarios y cierres', detail: 'Disponibilidad operativa', icon: Clock3 },
-    { id: 'growth', title: 'Ofertas y campañas', detail: 'Promociones, bonos e Instagram', icon: ShoppingBag }
+    { id: 'especialistas', title: 'Especialistas', detail: 'Equipo y perfiles', icon: Users },
+    { id: 'galeria', title: 'Galería', detail: 'Fotos de trabajos y del salón', icon: Image },
+    { id: 'contenidos', title: 'Contenidos web', detail: 'Textos y mensajes de la web', icon: FileText },
+    { id: 'cancellations', title: 'Cancelaciones', detail: 'Solicitudes pendientes', icon: X },
+    { id: 'growth', title: 'Ofertas y campañas', detail: 'Promociones, bonos e Instagram', icon: ShoppingBag },
+    { id: 'config', title: 'Horarios y configuración', detail: 'Disponibilidad y datos del salón', icon: Clock3 }
   ];
+  const visibleModules = modules.filter(module => dashboardModules.includes(module.id));
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -178,7 +185,12 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
             <div className="space-y-2 max-h-[360px] overflow-y-auto">
               {tasks.length === 0 ? <p className="rounded-xl bg-pink-50/70 p-4 text-center text-xs text-neutral-500">Todavía no hay tareas. Añade aquí pedidos o recordatorios.</p> : tasks.map(task => <div key={task.id} className={`rounded-xl border p-3 ${task.status === 'Completada' ? 'border-emerald-100 bg-emerald-50/60' : 'border-pink-100 bg-white'}`}><div className="flex items-start gap-2"><button onClick={() => changeTaskStatus(task, task.status === 'Completada' ? 'Pendiente' : task.status === 'Pendiente' ? 'En curso' : 'Completada')} title="Cambiar estado" className={`mt-0.5 shrink-0 rounded-full p-1 ${task.status === 'Completada' ? 'bg-emerald-500 text-white' : 'border border-pink-200 text-[#E0407F]'}`}>{task.status === 'Completada' ? <Check className="w-3 h-3"/> : <Clock3 className="w-3 h-3"/>}</button><div className="min-w-0 flex-1"><p className={`text-xs font-bold text-[#2B0F1E] ${task.status === 'Completada' ? 'line-through opacity-60' : ''}`}>{task.title}</p>{task.details && <p className="text-[11px] text-neutral-500 mt-1 whitespace-pre-wrap">{task.details}</p>}<p className="text-[10px] text-neutral-400 mt-1">{task.dueDate ? `Fecha límite: ${task.dueDate} · ` : ''}{task.status}</p></div><button onClick={() => removeTask(task)} aria-label="Eliminar tarea" className="p-1 text-neutral-300 hover:text-rose-500"><Trash2 className="w-3.5 h-3.5"/></button></div></div>)}</div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-3">{modules.map(module => { const Icon = module.icon; return <button key={module.id} onClick={() => onNavigate(module.id)} className="flex items-center gap-3 rounded-2xl border border-pink-100 bg-white p-4 text-left shadow-sm hover:border-[#E0407F]/50 hover:-translate-y-0.5 transition"><span className="rounded-xl bg-pink-50 p-3 text-[#E0407F]"><Icon className="w-5 h-5"/></span><span className="min-w-0"><strong className="block text-sm text-[#2B0F1E]">{module.title}</strong><span className="block text-[11px] text-neutral-500 mt-0.5">{module.detail}</span></span><ChevronRight className="w-4 h-4 ml-auto text-neutral-300"/></button>; })}</div>
+          <section className="space-y-3">
+            <div className="flex items-end justify-between gap-3"><div><h3 className="font-display text-xl font-bold text-[#2B0F1E]">Tu espacio de trabajo</h3><p className="mt-1 text-xs text-neutral-500">Accesos que has seleccionado en Configuración</p></div><span className="text-[11px] text-neutral-400">{visibleModules.length} módulos</span></div>
+            {visibleModules.length === 0 ? <div className="rounded-2xl border border-dashed border-pink-200 bg-white p-5 text-center text-xs text-neutral-500">No has seleccionado módulos. Actívalos desde Configuración.</div> : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">{visibleModules.map(module => { const Icon = module.icon; return <button key={module.id} onClick={() => onNavigate(module.id)} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-pink-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#E0407F]/50 hover:shadow-md"><span className="rounded-xl bg-pink-50 p-3 text-[#E0407F]"><Icon className="h-5 w-5"/></span><span className="min-w-0 flex-1"><strong className="block text-sm text-[#2B0F1E]">{module.title}</strong><span className="mt-0.5 block text-[11px] text-neutral-500">{module.detail}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-neutral-300"/></button>; })}</div>
+            )}
+          </section>
         </section>
       </div>
 
