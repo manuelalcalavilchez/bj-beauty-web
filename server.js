@@ -1666,5 +1666,3 @@ initDatabase().then(() => {
     console.log('Base de datos SQLite persistente:', dbPath);
   });
 });
-
-[executed on device: easyoanel (d1712518-f8ff-4227-b73a-6617caae72f6)]

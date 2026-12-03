@@ -2117,6 +2117,3 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
-
-
-[executed on device: easyoanel (d1712518-f8ff-4227-b73a-6617caae72f6)]
