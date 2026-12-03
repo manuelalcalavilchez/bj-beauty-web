@@ -919,7 +919,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             {/* ICONOS DEL LOGO Y DE LOS SERVICIOS */}
-            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+            <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
               <div>
                 <h2 className="font-display text-2xl font-bold text-[#2B0F1E]">Iconos de la Web (Logo y Servicios)</h2>
                 <p className="text-xs text-neutral-500 mt-1">
@@ -939,7 +939,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[#2B0F1E] uppercase">Emblema / Icono del Logo</label>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3C77A] bg-white text-[11px] font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
+                    <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E3C77A] bg-white text-xs font-semibold text-[#2B0F1E] hover:bg-[#FDEEF3] cursor-pointer">
                       <Upload className="w-3.5 h-3.5 text-[#E0407F]" />
                       <span>Subir imagen propia</span>
                       <input
@@ -959,7 +959,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setEditingConfig({ ...editingConfig, logo: opt.id })}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
+                          className={`flex min-h-12 items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
                             active
                               ? 'border-[#E0407F] bg-[#FDEEF3] text-[#14101A] ring-1 ring-[#E0407F]'
                               : 'border-neutral-200 bg-white text-neutral-700 hover:border-[#E3C77A]'
@@ -1020,7 +1020,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {services.map((svc) => {
                       const currentIcon = svc.icon || '';
                       return (
-                        <div key={svc.id} className="p-4 rounded-2xl border border-neutral-200 bg-neutral-50/50 space-y-3">
+                        <div key={svc.id} className="p-3 sm:p-4 rounded-2xl border border-neutral-200 bg-neutral-50/50 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                               <span className="w-11 h-11 rounded-full bg-[#F9C9DA]/60 border border-[#E3C77A] flex items-center justify-center text-[#14101A] overflow-hidden shrink-0">
@@ -1041,6 +1041,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 onChange={(e) => readIconFile(e.target.files?.[0], (url) => handleQuickServiceIconChange(svc, url))}
                               />
                             </label>
+                            {isCustomIconImage(currentIcon) && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickServiceIconChange(svc, '')}
+                                className="min-h-11 w-full sm:w-auto rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
+                              >
+                                Usar icono automático
+                              </button>
+                            )}
                           </div>
 
                           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
