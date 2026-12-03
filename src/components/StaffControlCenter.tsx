@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
+import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, Settings2, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Appointment } from '../types';
 import { apiService } from '../data/api';
 
@@ -12,6 +12,7 @@ type Props = {
   specialists: any[];
   workingHours: WorkingHour[];
   dashboardModules: string[];
+  onDashboardModulesChange: (modules: string[]) => void;
   onNavigate: (tab: string) => void;
 };
 
@@ -20,8 +21,22 @@ const toDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth(
 const toMinutes = (time: string) => { const [h, m] = String(time || '0:0').split(':').map(Number); return h * 60 + m; };
 const money = (value: number) => `${Number(value || 0).toFixed(2).replace('.', ',')} €`;
 
-export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointments, services, specialists, workingHours, dashboardModules, onNavigate }) => {
+const DASHBOARD_MODULE_OPTIONS = [
+  { id: 'requests', label: 'Solicitudes', detail: 'Peticiones de cita recibidas desde la web' },
+  { id: 'agenda', label: 'Agenda', detail: 'Consultar y gestionar las citas' },
+  { id: 'crm', label: 'Clientes y facturas', detail: 'Fichas de clientes y facturación' },
+  { id: 'servicios', label: 'Servicios', detail: 'Catálogo y precios del salón' },
+  { id: 'especialistas', label: 'Especialistas', detail: 'Equipo y perfiles profesionales' },
+  { id: 'galeria', label: 'Galería', detail: 'Fotografías de trabajos y del salón' },
+  { id: 'contenidos', label: 'Contenidos web', detail: 'Textos y mensajes de la página' },
+  { id: 'cancellations', label: 'Cancelaciones', detail: 'Solicitudes de cambio o cancelación' },
+  { id: 'growth', label: 'Ofertas y campañas', detail: 'Promociones, bonos y campañas' },
+  { id: 'config', label: 'Horarios y configuración', detail: 'Horarios, cierres y datos del salón' }
+];
+
+export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointments, services, specialists, workingHours, dashboardModules, onDashboardModulesChange, onNavigate }) => {
   const [selectedDate, setSelectedDate] = useState(toDateKey(new Date()));
+  const [showModuleSettings, setShowModuleSettings] = useState(false);
   const [tasks, setTasks] = useState<StaffTask[]>([]);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDetails, setTaskDetails] = useState('');
@@ -129,9 +144,14 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
             <h2 className="font-display text-3xl sm:text-4xl font-bold mt-2">Tu día, bajo control.</h2>
             <p className="text-sm text-pink-100/80 mt-2 capitalize">{todayLabel}</p>
           </div>
-          <button onClick={() => { setBooking({ clientName: '', clientPhone: '', clientEmail: '', serviceId: '', specialistId: 'any', date: selectedDate, time: '10:00', notes: '' }); setBookingError(''); setShowBookingForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-[#2B0F1E] px-5 py-3 font-bold text-sm hover:bg-pink-100 transition-colors">
-            <Plus className="w-4 h-4" /> Crear cita
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button onClick={() => setShowModuleSettings(value => !value)} aria-expanded={showModuleSettings} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20">
+              <Settings2 className="h-4 w-4" /> {showModuleSettings ? 'Cerrar personalización' : 'Personalizar panel'}
+            </button>
+            <button onClick={() => { setBooking({ clientName: '', clientPhone: '', clientEmail: '', serviceId: '', specialistId: 'any', date: selectedDate, time: '10:00', notes: '' }); setBookingError(''); setShowBookingForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-[#2B0F1E] px-5 py-3 font-bold text-sm hover:bg-pink-100 transition-colors">
+              <Plus className="w-4 h-4" /> Crear cita
+            </button>
+          </div>
         </div>
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-7">
           <div className="rounded-2xl bg-white/10 border border-white/10 p-4"><span className="text-xs text-pink-100">Citas del día</span><strong className="block text-3xl mt-1">{dayAppointments.length}</strong><span className="text-[11px] text-pink-100/70">{completedToday.length} completadas</span></div>
@@ -140,6 +160,25 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
           <div className="rounded-2xl bg-white/10 border border-white/10 p-4"><span className="text-xs text-pink-100">Pendientes internos</span><strong className="block text-3xl mt-1">{pendingTasks.length}</strong><span className="text-[11px] text-pink-100/70">Tareas por resolver</span></div>
         </div>
       </section>
+
+      {showModuleSettings && (
+        <section className="rounded-3xl border border-[#E0407F]/20 bg-white p-5 sm:p-6 shadow-sm">
+          <div className="mb-4">
+            <h3 className="font-display text-xl font-bold text-[#2B0F1E]">Personaliza tu Centro de control</h3>
+            <p className="mt-1 text-xs text-neutral-500">Marca los módulos que quieres tener a mano en tu jornada. Los cambios se guardan automáticamente.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {DASHBOARD_MODULE_OPTIONS.map(module => (
+              <label key={module.id} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E0407F]/15 bg-[#FFF9FB] p-4 transition hover:border-[#E0407F]/50">
+                <input type="checkbox" checked={dashboardModules.includes(module.id)}
+                  onChange={event => onDashboardModulesChange(event.target.checked ? [...dashboardModules, module.id] : dashboardModules.filter(id => id !== module.id))}
+                  className="mt-1 h-4 w-4 accent-[#E0407F]" />
+                <span className="min-w-0"><strong className="block text-sm text-[#2B0F1E]">{module.label}</strong><span className="mt-1 block text-xs leading-relaxed text-neutral-500">{module.detail}</span></span>
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,.9fr)] gap-5">
         <section className="bg-white rounded-3xl border border-[#E0407F]/20 shadow-sm overflow-hidden">
