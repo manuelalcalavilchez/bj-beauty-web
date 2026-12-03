@@ -7,6 +7,7 @@ const STAFF_TOKEN_KEY = 'bjbeauty_staff_token';
 export const STAFF_UNAUTHORIZED_EVENT = 'bjbeauty:staff-unauthorized';
 export const CONFIG_UPDATED_EVENT = 'bjbeauty:config-updated';
 export const SERVICES_UPDATED_EVENT = 'bjbeauty:services-updated';
+export const CONTENT_UPDATED_EVENT = 'bjbeauty:content-updated';
 
 export const normalizeWhatsAppDigits = (raw?: string, fallback = '34614118598'): string => {
   const digits = String(raw || '').replace(/\D/g, '');
@@ -110,7 +111,9 @@ export const apiService = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content })
       });
-      return res.json();
+      const data = await res.json();
+      if (res.ok && data?.success) window.dispatchEvent(new Event(CONTENT_UPDATED_EVENT));
+      return data;
     } catch (err) {
       console.error('Error updating content:', err);
       return { error: 'No se pudo contactar con el servidor' };
