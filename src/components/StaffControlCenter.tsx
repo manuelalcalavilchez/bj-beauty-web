@@ -63,6 +63,28 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
   const todayLabel = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const timelineHeight = Math.max(480, Math.ceil(totalOpenMinutes / 60) * 68);
 
+  const monthStart = new Date(dateObj.getFullYear(), dateObj.getMonth(), 1);
+  const calendarStart = new Date(monthStart);
+  calendarStart.setDate(1 - ((monthStart.getDay() + 6) % 7));
+  const monthDays = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(calendarStart);
+    day.setDate(calendarStart.getDate() + index);
+    return day;
+  });
+  const monthLabel = dateObj.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  const appointmentsForDate = (date: Date) => appointments
+    .filter(item => item.date === toDateKey(date) && item.status !== 'Cancelada')
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const toggleAppointmentCompleted = async (id: string, completed: boolean) => {
+    const status = completed ? 'Completada' : 'Confirmada';
+    setAppointments(prev => prev.map(item => item.id === id ? { ...item, status } : item));
+    const result = await apiService.updateAppointment(id, { status });
+    if (!result?.success) {
+      setAppointments(prev => prev.map(item => item.id === id ? { ...item, status: completed ? 'Confirmada' : 'Completada' } : item));
+      window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
+    }
+  };
+
   const changeDate = (offset: number) => { const next = new Date(`${selectedDate}T12:00:00`); next.setDate(next.getDate() + offset); setSelectedDate(toDateKey(next)); };
 
   const addTask = async (event: React.FormEvent) => {
@@ -183,32 +205,57 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,.9fr)] gap-5">
         <section className="bg-white rounded-3xl border border-[#E0407F]/20 shadow-sm overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-pink-100 flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="font-display text-xl font-bold text-[#2B0F1E]">Agenda visual</h3><p className="text-xs text-neutral-500 mt-1">Citas confirmadas y completadas · bloques proporcionales a su duración</p></div>
-            <div className="flex items-center gap-2"><button aria-label="Día anterior" onClick={() => changeDate(-1)} className="p-2 rounded-lg border border-pink-100 hover:bg-pink-50"><ChevronLeft className="w-4 h-4" /></button><input aria-label="Fecha de agenda" type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} className="min-w-0 rounded-lg border border-pink-100 px-2 py-2 text-xs text-[#2B0F1E]"/><button aria-label="Día siguiente" onClick={() => changeDate(1)} className="p-2 rounded-lg border border-pink-100 hover:bg-pink-50"><ChevronRight className="w-4 h-4" /></button></div>
+            <div>
+              <h3 className="font-display text-xl font-bold text-[#2B0F1E]">Agenda mensual</h3>
+              <p className="text-xs text-neutral-500 mt-1 capitalize">{monthLabel} · selecciona un día para ver sus citas</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button aria-label="Mes anterior" onClick={() => { const d = new Date(dateObj); d.setMonth(d.getMonth() - 1); setSelectedDate(toDateKey(new Date(d.getFullYear(), d.getMonth(), Math.min(dateObj.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())))); }} className="p-2 rounded-lg border border-pink-100 hover:bg-pink-50"><ChevronLeft className="w-4 h-4" /></button>
+              <strong className="min-w-[130px] text-center text-sm capitalize text-[#2B0F1E]">{monthLabel}</strong>
+              <button aria-label="Mes siguiente" onClick={() => { const d = new Date(dateObj); d.setMonth(d.getMonth() + 1); setSelectedDate(toDateKey(new Date(d.getFullYear(), d.getMonth(), Math.min(dateObj.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())))); }} className="p-2 rounded-lg border border-pink-100 hover:bg-pink-50"><ChevronRight className="w-4 h-4" /></button>
+              <button onClick={() => setSelectedDate(toDateKey(new Date()))} className="rounded-lg border border-pink-100 px-3 py-2 text-xs font-semibold hover:bg-pink-50">Hoy</button>
+            </div>
           </div>
           <div className="p-4 sm:p-6">
-            <div className="flex flex-wrap gap-3 mb-4 text-[11px] text-neutral-500"><span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#E0407F]"/> Confirmada</span><span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-emerald-500"/> Completada</span><span className="ml-auto capitalize">{todayLabel}</span></div>
-            {!dayHours?.enabled && <div className="mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">Según la configuración, este día figura como no operativo. Las citas existentes se muestran igualmente.</div>}
-            <div className="max-h-[620px] overflow-y-auto rounded-xl border border-pink-100 bg-[#FFFBFD]">
-              <div className="relative" style={{ height: `${timelineHeight}px` }}>
-                {Array.from({ length: Math.ceil(totalOpenMinutes / 60) + 1 }, (_, index) => {
-                  const minute = startMinute + index * 60;
-                  if (minute > endMinute) return null;
-                  return <div key={minute} className="absolute left-0 right-0 border-t border-pink-100" style={{ top: `${index * 68}px` }}><span className="absolute left-2 -top-2.5 bg-[#FFFBFD] px-1 text-[10px] font-semibold text-neutral-400">{`${String(Math.floor(minute / 60)).padStart(2, '0')}:00`}</span></div>;
-                })}
+            <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2">
+              {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => <div key={day} className="py-2 text-center text-[10px] font-bold uppercase tracking-wide text-neutral-500">{day}</div>)}
+            </div>
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+              {monthDays.map(day => {
+                const key = toDateKey(day);
+                const items = appointmentsForDate(day);
+                const inMonth = day.getMonth() === dateObj.getMonth();
+                const selected = key === selectedDate;
+                const isToday = key === toDateKey(new Date());
+                return <button type="button" key={key} onClick={() => setSelectedDate(key)} className={`min-h-[76px] sm:min-h-[112px] rounded-xl border p-1.5 sm:p-2 text-left transition ${selected ? 'border-[#E0407F] bg-pink-50 ring-2 ring-[#E0407F]/20' : inMonth ? 'border-pink-100 bg-white hover:border-[#E0407F]/60' : 'border-neutral-100 bg-neutral-50 text-neutral-300'} ${isToday ? 'ring-2 ring-[#2B0F1E]/20' : ''}`}>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`text-xs font-bold ${inMonth ? 'text-[#2B0F1E]' : 'text-neutral-300'}`}>{day.getDate()}</span>
+                    {items.length > 0 && <span className="rounded-full bg-[#FDEEF3] px-1.5 py-0.5 text-[9px] font-bold text-[#2B0F1E]">{items.length}</span>}
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {items.slice(0, 2).map(item => <div key={item.id} className={`truncate rounded px-1 py-1 text-[9px] leading-tight ${item.status === 'Completada' ? 'bg-emerald-100 text-emerald-900' : 'bg-[#FDEEF3] text-[#2B0F1E]'}`}><b>{item.time}</b><span className="hidden sm:inline"> · {item.clientName}</span></div>)}
+                    {items.length > 2 && <p className="text-[9px] text-neutral-500">+{items.length - 2} más</p>}
+                  </div>
+                </button>;
+              })}
+            </div>
+            <div className="mt-5 rounded-2xl border border-pink-100 bg-[#FFFBFD] p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div><h4 className="font-display text-lg font-bold capitalize text-[#2B0F1E]">{dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h4><p className="text-xs text-neutral-500">Marca la casilla cuando la cita se haya realizado.</p></div>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#2B0F1E]">{dayAppointments.length} citas</span>
+              </div>
+              {dayAppointments.length === 0 ? <p className="py-5 text-center text-sm text-neutral-400">No hay citas para este día.</p> : <div className="space-y-2">
                 {dayAppointments.map(appt => {
-                  const offset = Math.max(0, toMinutes(appt.time) - startMinute);
-                  const top = offset / 60 * 68;
-                  const height = Math.max(48, Number(appt.totalDuration || 30) / 60 * 68 - 3);
                   const serviceLabel = appt.serviceIds.map(id => services.find(service => service.id === id)?.name).filter(Boolean).join(' + ') || 'Servicio';
                   const specialist = specialists.find(item => item.id === appt.specialistId)?.name;
-                  return <button key={appt.id} onClick={() => onNavigate('agenda')} className={`absolute left-[76px] right-2 rounded-xl border-l-4 px-3 py-2 text-left overflow-hidden shadow-sm transition hover:brightness-[.98] ${appt.status === 'Completada' ? 'bg-emerald-50 border-emerald-500 text-emerald-950' : 'bg-pink-100 border-[#E0407F] text-[#2B0F1E]'}`} style={{ top: `${top + 2}px`, height: `${height}px`, minHeight: '44px' }}>
-                    <span className="flex flex-wrap items-center gap-x-2 text-[10px] font-bold"><span>{appt.time}</span><span className="font-medium opacity-70">{appt.totalDuration || '—'} min</span><span className="font-medium opacity-70">{money(appt.totalPrice)}</span></span>
-                    <strong className="block text-xs truncate mt-1">{appt.clientName}</strong><span className="block text-[10px] opacity-70 truncate">{serviceLabel}{specialist ? ` · ${specialist}` : ''}</span>
-                  </button>;
+                  const completed = appt.status === 'Completada';
+                  return <label key={appt.id} className={`flex items-center gap-3 rounded-xl border p-3 transition ${completed ? 'border-emerald-200 bg-emerald-50' : 'border-pink-100 bg-white'}`}>
+                    <input type="checkbox" checked={completed} onChange={event => toggleAppointmentCompleted(appt.id, event.target.checked)} aria-label={`Marcar cita de ${appt.clientName} como realizada`} className="h-5 w-5 shrink-0 accent-emerald-600" />
+                    <span className="min-w-0 flex-1"><strong className={`block text-sm ${completed ? 'text-emerald-900 line-through' : 'text-[#2B0F1E]'}`}>{appt.time} · {appt.clientName}</strong><span className="block truncate text-xs text-neutral-500">{serviceLabel}{specialist ? ` · ${specialist}` : ''}</span></span>
+                    <span className="shrink-0 text-xs font-semibold text-neutral-500">{completed ? 'Realizada' : 'Pendiente'}</span>
+                  </label>;
                 })}
-                {dayAppointments.length === 0 && <div className="absolute inset-0 flex items-center justify-center text-center px-8"><div><CalendarDays className="w-8 h-8 text-pink-200 mx-auto mb-2"/><p className="text-sm font-semibold text-[#2B0F1E]">No hay citas para este día</p><p className="text-xs text-neutral-400 mt-1">Puedes crear una cita desde aquí.</p></div></div>}
-              </div>
+              </div>}
             </div>
           </div>
         </section>
