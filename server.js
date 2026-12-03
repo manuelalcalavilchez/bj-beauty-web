@@ -1358,6 +1358,7 @@ app.post('/api/specialists', requireStaff, async (req, res) => {
 
 app.put('/api/specialists/:id', requireStaff, async (req, res) => {
   try {
+    if (req.params.id === 'any') return res.status(400).json({ error: 'El especialista automático es un registro del sistema y no se puede modificar.' });
     const { name, role, photo, description } = req.body;
 
     await dbRun(
@@ -1373,6 +1374,7 @@ app.put('/api/specialists/:id', requireStaff, async (req, res) => {
 
 app.delete('/api/specialists/:id', requireStaff, async (req, res) => {
   try {
+    if (req.params.id === 'any') return res.status(400).json({ error: 'El especialista automático no se puede desactivar: es necesario para la asignación de citas.' });
     await dbRun('UPDATE specialists SET active = 0 WHERE id = ?', [req.params.id]);
     res.json({ success: true });
   } catch (err) {
