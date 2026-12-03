@@ -120,19 +120,6 @@ const DEFAULT_WORKING_HOURS = [
 
 const DEFAULT_DASHBOARD_MODULES = ['requests', 'agenda', 'crm', 'servicios', 'config', 'growth'];
 
-const DASHBOARD_MODULE_OPTIONS = [
-  { id: 'requests', label: 'Solicitudes', detail: 'Peticiones de cita recibidas desde la web' },
-  { id: 'agenda', label: 'Agenda', detail: 'Consultar y gestionar las citas' },
-  { id: 'crm', label: 'Clientes y facturas', detail: 'Fichas de clientes y facturación' },
-  { id: 'servicios', label: 'Servicios', detail: 'Catálogo y precios del salón' },
-  { id: 'especialistas', label: 'Especialistas', detail: 'Equipo y perfiles profesionales' },
-  { id: 'galeria', label: 'Galería', detail: 'Fotografías de trabajos y del salón' },
-  { id: 'contenidos', label: 'Contenidos web', detail: 'Textos y mensajes de la página' },
-  { id: 'cancellations', label: 'Cancelaciones', detail: 'Solicitudes de cambio o cancelación' },
-  { id: 'growth', label: 'Ofertas y campañas', detail: 'Promociones, bonos y campañas' },
-  { id: 'config', label: 'Horarios y configuración', detail: 'Horarios, cierres y datos del salón' }
-];
-
 const DEFAULT_CONFIG: SalonConfig = {
   name: 'BJ Beauty',
   description: 'Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura · Tu belleza, nuestra pasión',
@@ -739,6 +726,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             specialists={specialists}
             workingHours={salonConfig.workingHours}
             dashboardModules={salonConfig.dashboardModules}
+            onDashboardModulesChange={async (modules) => {
+              const nextConfig = { ...salonConfig, dashboardModules: modules };
+              const payload = { ...nextConfig, primaryColor: nextConfig.colors.primary, accentColor: nextConfig.colors.accent, backgroundColor: nextConfig.colors.background };
+              const saved = await apiService.updateConfig(payload);
+              if (saved?.success) {
+                setSalonConfig(nextConfig);
+                setEditingConfig(prev => ({ ...prev, dashboardModules: modules }));
+              } else {
+                alert(saved?.error || 'No se pudo guardar la distribución del Centro de control.');
+              }
+            }}
             onNavigate={(tab) => setActiveTab(tab as any)}
           />
         )}
@@ -746,24 +744,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* CONFIGURACIÓN */}
         {activeTab === 'config' && (
           <div className="space-y-6">
-            <section className="rounded-3xl border border-[#E0407F]/25 bg-white p-5 sm:p-7 shadow-sm">
-              <div className="mb-5">
-                <span className="text-[10px] font-bold uppercase tracking-[.2em] text-[#B8923A]">Personaliza tu jornada</span>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#2B0F1E]">Qué quieres ver en Centro de control</h2>
-                <p className="mt-2 max-w-3xl text-sm text-neutral-600">Marca los módulos que utilizas a diario. Aparecerán como accesos directos en tu Centro de control; los demás seguirán disponibles en sus apartados de administración.</p>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {DASHBOARD_MODULE_OPTIONS.map(module => (
-                  <label key={module.id} className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#E0407F]/15 bg-[#FFF9FB] p-4 transition hover:border-[#E0407F]/50">
-                    <input type="checkbox" checked={editingConfig.dashboardModules.includes(module.id)}
-                      onChange={event => setEditingConfig(prev => ({ ...prev, dashboardModules: event.target.checked ? [...prev.dashboardModules, module.id] : prev.dashboardModules.filter(id => id !== module.id) }))}
-                      className="mt-1 h-4 w-4 accent-[#E0407F]" />
-                    <span className="min-w-0"><strong className="block text-sm text-[#2B0F1E]">{module.label}</strong><span className="mt-1 block text-xs leading-relaxed text-neutral-500">{module.detail}</span></span>
-                  </label>
-                ))}
-              </div>
-              <p className="mt-4 text-xs text-neutral-500">Los cambios se guardan junto con «Guardar Configuración».</p>
-            </section>
             <div className="bg-white rounded-3xl border border-[#E0407F]/25 p-8">
               <h2 className="font-display text-2xl font-bold text-[#2B0F1E] mb-6">Datos del Salón</h2>
               
