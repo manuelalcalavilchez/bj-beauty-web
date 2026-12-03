@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload } from 'lucide-react';
+import { Activity, Calendar, Users, Palette, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
 import { BJLogo } from './BJLogo';
@@ -149,6 +149,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [pinLoading, setPinLoading] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'cabina' | 'growth' | 'config' | 'contenidos' | 'galeria' | 'servicios' | 'especialistas' | 'agenda' | 'designs' | 'requests' | 'cancellations' | 'crm'>('cabina');
   const [selectedTech, setSelectedTech] = useState<string>('all');
+  const [calendarView, setCalendarView] = useState<'week' | 'month'>('week');
+  const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [selectedDesignModal, setSelectedDesignModal] = useState<CustomDesign | null>(null);
 
   // Cabina Staff: la API/SQLite es la fuente de verdad. localStorage queda fuera de la persistencia operativa.
@@ -599,6 +601,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     .reduce((acc, a) => acc + a.totalPrice, 0);
 
   const completedCount = appointments.filter(a => a.status === 'Completada').length;
+  const calendarStart = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), calendarView === 'week' ? calendarDate.getDate() - ((calendarDate.getDay() + 6) % 7) : 1 - ((new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1).getDay() + 6) % 7));
+  const calendarDays = Array.from({ length: calendarView === 'week' ? 7 : 42 }, (_, i) => { const d = new Date(calendarStart); d.setDate(calendarStart.getDate()+i); return d; });
+  const dateKey = (d: Date) => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const calendarTitle = calendarView === 'week' ? calendarDays[0].toLocaleDateString('es-ES',{day:'numeric',month:'long'})+' – '+calendarDays[6].toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'}) : calendarDate.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const moveCalendar = (dir:number) => setCalendarDate(d=>{const n=new Date(d); if(calendarView==='week')n.setDate(n.getDate()+dir*7);else n.setMonth(n.getMonth()+dir);return n;});
+  const appointmentsForDay = (d:Date) => filteredAppointments.filter(a=>a.date===dateKey(d)&&a.status!=='Cancelada').sort((a,b)=>a.time.localeCompare(b.time));
+
 
   if (!isAuthenticated) {
     return (
@@ -1852,6 +1861,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            <section className="rounded-3xl border border-[#E0407F]/25 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.2em] font-bold text-[#E0407F]">Agenda visual</p><h3 className="font-display text-xl sm:text-2xl font-bold text-[#2B0F1E] capitalize">{calendarTitle}</h3></div><div className="flex items-center gap-2"><div className="flex rounded-xl bg-[#FDEEF3] p-1"><button onClick={()=>setCalendarView('week')} className={'px-3 py-2 rounded-lg text-xs font-bold '+(calendarView==='week'?'bg-[#2B0F1E] text-white':'text-[#2B0F1E]')}>Semana</button><button onClick={()=>setCalendarView('month')} className={'px-3 py-2 rounded-lg text-xs font-bold '+(calendarView==='month'?'bg-[#2B0F1E] text-white':'text-[#2B0F1E]')}>Mes</button></div><button onClick={()=>setCalendarDate(new Date())} className="rounded-lg border px-3 py-2 text-xs">Hoy</button><button onClick={()=>moveCalendar(-1)} aria-label="Anterior" className="rounded-lg border p-2"><ChevronLeft className="w-4 h-4"/></button><button onClick={()=>moveCalendar(1)} aria-label="Siguiente" className="rounded-lg border p-2"><ChevronRight className="w-4 h-4"/></button></div></div>
+              <div className="grid grid-cols-7 gap-1 sm:gap-2">{['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=><div key={d} className="text-center text-[10px] font-bold uppercase text-neutral-500 py-2">{d}</div>)}
+                {calendarDays.map(d=>{const k=dateKey(d),items=appointmentsForDay(d),inMonth=d.getMonth()===calendarDate.getMonth(),today=k===dateKey(new Date()),limit=calendarView==='week'?4:2;return <button key={k} onClick={()=>{setCalendarDate(d);if(calendarView==='month')setCalendarView('week');}} className={'min-h-[82px] sm:min-h-[110px] rounded-xl border p-1.5 text-left '+(calendarView==='month'&&!inMonth?'bg-neutral-50 text-neutral-300 border-neutral-100':'bg-white border-pink-100 hover:border-[#E0407F]')+(today?' ring-2 ring-[#E0407F]':'')}><div className="flex justify-between"><b className="text-xs">{d.getDate()}</b>{items.length>0&&<span className="rounded-full bg-[#FDEEF3] px-1.5 text-[9px]">{items.length}</span>}</div><div className="mt-1 space-y-1">{items.slice(0,limit).map(a=><div key={a.id} className="rounded bg-[#FDEEF3] border-l-2 border-[#E0407F] px-1 py-1 text-[9px] leading-tight"><b>{a.time}</b><span className="hidden sm:inline"> · </span><span className="block sm:inline truncate">{a.clientName}</span></div>)}{items.length>limit&&<p className="text-[9px]">+{items.length-limit} más</p>}</div></button>;})}
+              </div><p className="text-[10px] text-neutral-500">Pulsa un día del mes para abrir su semana. Las citas canceladas no aparecen.</p>
+            </section>
             <div className="flex items-center gap-3 overflow-x-auto pb-2">
               <span className="text-xs font-semibold text-[#2B0F1E] flex items-center gap-1.5 shrink-0">
                 <Filter className="w-3.5 h-3.5" /> Filtrar:

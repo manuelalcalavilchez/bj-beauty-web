@@ -1528,6 +1528,16 @@ app.post('/api/staff/vouchers', requireStaff, async (req, res) => {
     res.json({ success: true, id, code });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+app.post('/api/staff/vouchers/:id/send-email', requireStaff, async (req, res) => {
+  try {
+    const v=await dbGet('SELECT * FROM gift_vouchers WHERE id = ?', [req.params.id]);
+    if(!v)return res.status(404).json({error:'Bono no encontrado.'});
+    if(!v.recipientEmail)return res.status(400).json({error:'El bono no tiene email de destinatario.'});
+    const result=await sendEmail({to:v.recipientEmail,subject:'Tu bono regalo de BJ Beauty ✨',templateName:'gift-voucher.html',vars:{recipientName:v.recipientName||'Una persona especial',amount:Number(v.initialAmount).toFixed(2).replace('.',','),balance:Number(v.balance).toFixed(2).replace('.',','),code:v.code,message:v.message||'Disfruta de un momento solo para ti.',expiresAt:v.expiresAt?'Válido hasta: '+v.expiresAt:'Sin fecha de caducidad indicada'}});
+    if(!result.success)return res.status(502).json({error:result.error||'No se pudo enviar el correo.'});
+    res.json({success:true,dev:Boolean(result.dev),email:v.recipientEmail});
+  }catch(err){res.status(500).json({error:err.message});}
+});
 app.post('/api/staff/vouchers/:id/redeem', requireStaff, async (req, res) => {
   try {
     const result = await withVoucherRedemptionLock(async () => {
