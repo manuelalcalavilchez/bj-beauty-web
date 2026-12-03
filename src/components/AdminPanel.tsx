@@ -632,7 +632,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#FDEEF3] pb-24 lg:pb-12 px-4 lg:px-12 py-8">
+    <div className="min-h-screen bg-[#FDEEF3] pb-24 lg:pb-12 px-3 sm:px-4 lg:px-12 py-5 sm:py-8 overflow-x-hidden">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <div>
@@ -650,7 +650,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-8 bg-[#FDEEF3] p-2 rounded-2xl overflow-x-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-6 sm:mb-8 bg-[#FDEEF3] p-2 rounded-2xl">
           {[
             { id: 'config', label: 'Configuración', icon: Settings },
             { id: 'contenidos', label: 'Contenidos', icon: FileText },
@@ -668,7 +668,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 whitespace-nowrap relative ${
+                className={`min-h-11 w-full sm:w-auto justify-center sm:justify-start px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all flex items-center gap-2 whitespace-nowrap relative ${
                   activeTab === tab.id ? 'bg-[#2B0F1E] text-[#FDEEF3] shadow-sm' : 'text-[#2B0F1E]/70 hover:text-[#2B0F1E]'
                 }`}
               >
