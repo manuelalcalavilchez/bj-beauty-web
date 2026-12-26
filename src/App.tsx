@@ -145,6 +145,7 @@ export default function App() {
           <BookingRequest
             setActiveTab={handleSelectTab}
             initialServiceId={bookingServiceId}
+            whatsappDigits={whatsappDigits}
           />
         )}
         {activeTab === 'mybookings' && (

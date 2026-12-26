@@ -4,7 +4,7 @@ import { Appointment } from '../types';
 import { apiService } from '../data/api';
 
 type StaffTask = { id: string; title: string; details?: string; dueDate?: string; status: 'Pendiente' | 'En curso' | 'Completada'; createdAt?: string };
-type WorkingHour = { day: string; open: string; close: string; enabled: boolean };
+type WorkingHour = { day: string; open: string; close: string; breakStart?: string; breakEnd?: string; enabled: boolean };
 type Props = {
   appointments: Appointment[];
   setAppointments: React.Dispatch<React.SetStateAction<Appointment[]>>;
@@ -57,7 +57,8 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
   const dayHours = workingHours.find(item => item.day === DAY_NAMES[dateObj.getDay()]);
   const startMinute = dayHours?.enabled ? toMinutes(dayHours.open) : 9 * 60;
   const endMinute = dayHours?.enabled ? toMinutes(dayHours.close) : 19 * 60;
-  const totalOpenMinutes = Math.max(60, endMinute - startMinute);
+  const pause = dayHours?.breakStart && dayHours.breakEnd ? toMinutes(dayHours.breakEnd) - toMinutes(dayHours.breakStart) : 0;
+  const totalOpenMinutes = Math.max(1, endMinute - startMinute - pause);
   const occupiedMinutes = confirmedToday.reduce((sum, appt) => sum + Math.max(0, Number(appt.totalDuration || 0)), 0);
   const occupancy = dayHours?.enabled ? Math.min(100, Math.round(occupiedMinutes / totalOpenMinutes * 100)) : 0;
   const todayLabel = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -137,7 +138,7 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
     const result = await apiService.createAppointment(appointment);
     setBookingSaving(false);
     if (!result?.success) { setBookingError(result?.error || 'No se pudo guardar la cita.'); return; }
-    setAppointments(prev => [appointment, ...prev]);
+    setAppointments(prev => [{...appointment, ...result}, ...prev]);
     setSelectedDate(appointment.date);
     setShowBookingForm(false);
     setBooking({ clientName: '', clientPhone: '', clientEmail: '', serviceId: '', specialistId: 'any', date: toDateKey(new Date()), time: '10:00', notes: '' });

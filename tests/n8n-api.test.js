@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -7,7 +8,8 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import sqlite3 from 'sqlite3';
 
-const apiKey = 'test-only-bj-beauty-n8n-key-0123456789abcdef';
+const apiKey = randomBytes(32).toString('hex');
+const staffPin = randomBytes(12).toString('hex');
 const port = 41000 + Math.floor(Math.random() * 12000);
 const baseUrl = `http://127.0.0.1:${port}`;
 const madridToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
@@ -65,6 +67,7 @@ before(async () => {
       HOST: '127.0.0.1',
       DB_PATH: dbPath,
       N8N_API_KEY: apiKey,
+      STAFF_PIN: staffPin,
       SLOT_MINUTES: '0',
       N8N_MIN_LEAD_MINUTES: '0',
       SMTP_USER: '',
@@ -204,4 +207,49 @@ test('exige teléfono al cancelar y no permite reactivar una cita cancelada', as
   assert.equal(cancelled.status, 200);
   const reactivated = await api('/api/integrations/n8n/appointments/existing-test/confirm?phone=611296406', { method: 'POST' });
   assert.equal(reactivated.status, 409);
+});
+test('la web comparte horarios y bloqueos con la agenda sin publicar datos internos', async () => {
+  const response = await fetch(baseUrl + '/api/public/availability?date=' + bookingDate + '&serviceId=manicura');
+  assert.equal(response.status, 200);
+  const expected = await (await api('/api/integrations/n8n/availability?date=' + bookingDate + '&serviceIds=manicura')).json();
+  assert.deepEqual(await response.json(), {success: true, times: expected.slots.map(slot => slot.time)});
+  assert.equal((await fetch(baseUrl + '/api/public/availability?date=2026-02-31&serviceId=manicura')).status, 400);
+});
+
+test('la solicitud no ocupa el hueco, solo una confirmación concurrente lo reserva', async () => {
+  const post = (url, body, token = '') => fetch(baseUrl + '/api/' + url, {
+    method: 'POST', headers: {'Content-Type':'application/json', Authorization:'Bearer ' + token},
+    body: JSON.stringify(body)
+  });
+  const service = await dbGet(db, "SELECT name FROM services WHERE id='manicura'");
+  const request = {serviceType: service.name, serviceId:'manicura', preferredDate:bookingDate,
+    preferredTime:'10:00', clientName:'Prueba local', clientPhone:'600000000',
+    clientEmail:'local@example.invalid', privacyAccepted:true};
+  assert.equal((await post('booking-request', {...request, preferredTime:'09:30'})).status,409);
+  const pending = await post('booking-request',request);
+  assert.equal(pending.status,201);
+  const {id} = await pending.json();
+  assert.equal((await dbGet(db,'SELECT status FROM booking_requests WHERE id=?',[id])).status,'Pendiente');
+  const {token} = await (await post('staff/login',{pin:staffPin})).json();
+  const appt = {...request,date:bookingDate,time:'10:00',serviceIds:['manicura'],specialistId:'any',totalDuration:0,totalPrice:0};
+  assert.equal((await post('appointments',{...appt,time:'09:30'},token)).status,409);
+  const results = await Promise.all(['one','two'].map(key => post('appointments',{...appt,id:key,locator:key},token)));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.deepEqual(await dbGet(db,"SELECT totalPrice,totalDuration FROM appointments WHERE id IN ('one','two')"),{totalPrice:20,totalDuration:30});
+  assert.equal((await post('booking-request',request)).status,409);
+});
+
+test('Staff cambia la jornada partida y no se ofrecen citas que crucen la pausa', async () => {
+  const login = await fetch(baseUrl+'/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:staffPin})});
+  const headers = {Authorization:'Bearer '+(await login.json()).token,'Content-Type':'application/json'};
+  const config = await (await fetch(baseUrl+'/api/staff/config',{headers})).json();
+  const date = new Date(Date.parse(bookingDate+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  const update = breakEnd => fetch(baseUrl+'/api/config',{method:'PUT',headers,body:JSON.stringify({
+    ...config, blockedSlots:[], vacations:[],workingHours:days.map(day=>({day,open:'09:00',breakStart:'13:00',breakEnd,close:'20:00',enabled:true}))
+  })});
+  assert.equal((await update('12:00')).status,400);
+  assert.equal((await update('17:00')).status,200);
+  await dbRun(db,"UPDATE services SET duration=60,price=20 WHERE id='manicura'");
+  const {times} = await (await fetch(baseUrl+'/api/public/availability?serviceId=manicura&date='+date)).json();
+  assert.deepEqual(times,['09:00','09:30','10:00','10:30','11:00','11:30','12:00','17:00','17:30','18:00','18:30','19:00']);
 });

@@ -83,7 +83,7 @@ const sendEmail = async ({ to, subject, templateName, vars }) => {
     const html = renderTemplate(templateName, vars);
     if (!transporter) {
       console.log(`x [DEV - sin SMTP] Para: ${to} | Asunto: ${subject}`);
-      return { success: true, dev: true };
+      return { success: false, dev: true };
     }
     await transporter.sendMail({
       from: process.env.SMTP_FROM || `"BJ Beauty" <${process.env.SMTP_USER}>`,
@@ -656,7 +656,7 @@ const initDatabase = async () => {
       ];
       for (const [id, name, category, icon, description, sortOrder] of seedServices) {
         await dbRun(
-          'INSERT INTO services (id, name, duration, price, description, shortDescription, category, icon, featured, sortOrder, instagramSource, updatedAt, active) VALUES (?, ?, NULL, NULL, ?, ?, ?, ?, 1, ?, ?, ?, 1)',
+          'INSERT INTO services (id, name, duration, price, description, shortDescription, category, icon, featured, sortOrder, instagramSource, updatedAt, active) VALUES (?, ?, 60, 20, ?, ?, ?, ?, 1, ?, ?, ?, 1)',
           [id, name, description, description, category, icon, sortOrder, '', new Date().toISOString()]
         );
       }
@@ -677,12 +677,12 @@ const initDatabase = async () => {
     const configCount = await dbGet('SELECT COUNT(*) AS c FROM salón_config');
     if (Number(configCount?.c || 0) === 0) {
       const defaultHours = [
-        { day: 'Lunes', open: '09:00', close: '19:00', enabled: true },
-        { day: 'Martes', open: '09:00', close: '19:00', enabled: true },
-        { day: 'Miércoles', open: '09:00', close: '19:00', enabled: true },
-        { day: 'Jueves', open: '09:00', close: '19:00', enabled: true },
-        { day: 'Viernes', open: '09:00', close: '19:00', enabled: true },
-        { day: 'Sábado', open: '09:00', close: '13:00', enabled: true },
+        { day: 'Lunes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+        { day: 'Martes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+        { day: 'Miércoles', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+        { day: 'Jueves', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+        { day: 'Viernes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+        { day: 'Sábado', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
         { day: 'Domingo', open: '10:00', close: '14:00', enabled: false }
       ];
       await dbRun(
@@ -695,15 +695,38 @@ const initDatabase = async () => {
           'main', 'BJ Beauty',
           'Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura · Tu belleza, nuestra pasión',
           '611296406', '', '',
-          '',
+          'Lunes a sábado · 09:00–13:00 y 17:00–20:00',
           '', '', '#2B0F1E', '#E0407F', '#FDEEF3', '34614118598',
-          0, JSON.stringify(defaultHours), JSON.stringify([]), JSON.stringify([]),
+          1, JSON.stringify(defaultHours), JSON.stringify([]), JSON.stringify([]),
           JSON.stringify([]),
           JSON.stringify([]),
           JSON.stringify([]),
           JSON.stringify([]), new Date().toISOString()
         ]
       );
+    }
+
+    // Solo sustituir el catálogo de prueba completo, nunca ajustes posteriores de Staff.
+    const demo = await dbGet(`SELECT COUNT(*) AS matches FROM services WHERE active=1 AND (
+      (id='diseno-laminado-cejas' AND duration=1 AND price=10) OR
+      (id='manicura' AND duration=2 AND price=20) OR
+      (id='pedicura' AND duration=3 AND price=30))`);
+    if (demo.matches === 3) {
+      const current = await dbGet("SELECT workingHours FROM salón_config WHERE id='main'");
+      const days = JSON.parse(current?.workingHours || '[]');
+      if (Array.isArray(days) && days.length) {
+        const updated = days.map(h => h.enabled === false ? h : {...h, open:'09:00', breakStart:'13:00', breakEnd:'17:00', close:'20:00'});
+        const label = updated.filter(h => h.enabled !== false).map(h => h.day).join(', ');
+        await dbRun('BEGIN IMMEDIATE');
+        try {
+          await dbRun("UPDATE salón_config SET workingHours=?, hours=? WHERE id='main'", [JSON.stringify(updated), label ? label + ' · 09:00–13:00 y 17:00–20:00' : 'Cerrado']);
+          await dbRun("UPDATE services SET duration=60, price=20, updatedAt=? WHERE id IN ('diseno-laminado-cejas','manicura','pedicura')", [new Date().toISOString()]);
+          await dbRun('COMMIT');
+        } catch (error) {
+          await dbRun('ROLLBACK');
+          throw error;
+        }
+      }
     }
 
     // Repara textos históricos almacenados con UTF-8 interpretado como Latin-1/Windows-1252.
@@ -877,23 +900,38 @@ app.get('/api/appointments', requireStaff, async (req, res) => {
 
 app.post('/api/appointments', requireStaff, async (req, res) => {
   try {
-    const { id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, notes } = req.body;
-
-    await dbRun(
-      `INSERT INTO appointments
-       (id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, status, notes, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, locator, JSON.stringify(serviceIds), JSON.stringify(addonIds), specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, 'Confirmada', notes || '', new Date().toISOString(), new Date().toISOString()]
-    );
-
+    const { id, locator, serviceIds, addonIds = [], date, time, clientName, clientPhone, clientEmail, notes } = req.body;
+    if (!Array.isArray(serviceIds) || !serviceIds.length || !Array.isArray(addonIds) ||
+        !isDateStr(date) || toMinutes(time) === null || isPastAppointment({date,time})) {
+      return res.status(400).json({error: 'Revisa la fecha, la hora y el servicio.'});
+    }
+    const result = await withBookingLock(async () => {
+      const details = await loadServices([...serviceIds, ...addonIds]);
+      if (details.error) return {error: details.error};
+      const { totalPrice, totalDuration } = details;
+      const requested = req.body.specialistId;
+      const slots = await computeSlots({date, duration: totalDuration,
+        specialistId: requested && requested !== 'any' ? requested : null, staff: true});
+      const specialistId = slots.find(slot => slot.time === time)?.specialistIds[0];
+      if (!specialistId) return {error: 'Horario ocupado o fuera de jornada. Revisa la agenda y el especialista.'};
+      await dbRun(
+        `INSERT INTO appointments
+         (id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, status, notes, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, locator, JSON.stringify(serviceIds), JSON.stringify(addonIds), specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, 'Confirmada', notes || '', new Date().toISOString(), new Date().toISOString()]
+      );
+      return {totalPrice, totalDuration, specialistId};
+    });
+    if (result.error) return res.status(409).json(result);
+    const {totalPrice} = result;
     sendEmail({
       to: clientEmail,
-      subject: `Tu cita est confirmada  PIN ${locator}  BJ Beauty`,
+      subject: `Tu cita está confirmada · Localizador ${locator}  BJ Beauty`,
       templateName: 'booking-confirmed.html',
       vars: { clientName, locator, date, time, totalPrice: totalPrice ?? 0 }
     });
 
-    res.json({ success: true, id });
+    res.json({ success: true, id, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1123,12 +1161,12 @@ const loadServices = async (ids) => {
   return { services: found, totalDuration: found.reduce((n, x) => n + Number(x.duration), 0), totalPrice: found.reduce((n, x) => n + Number(x.price), 0) };
 };
 
-const computeSlots = async ({ date, duration, specialistId }) => {
+const computeSlots = async ({ date, duration, specialistId, staff = false }) => {
   const cfg = await dbGet("SELECT workingHours, blockedSlots, vacations, calendarPublic FROM salón_config WHERE id = 'main'");
   const working = parseJson(cfg && cfg.workingHours, []);
   const blocked = parseJson(cfg && cfg.blockedSlots, []);
   const vacations = parseJson(cfg && cfg.vacations, []);
-  if (!cfg || Number(cfg.calendarPublic) !== 1) return [];
+  if (!cfg || (!staff && Number(cfg.calendarPublic) !== 1)) return [];
   if (vacations.includes(date)) return [];
   const dayKey = DAY_KEYS[new Date(date + 'T12:00:00Z').getUTCDay()];
   const hours = working.find(h => stripAccents(h.day) === dayKey && h.enabled !== false);
@@ -1136,6 +1174,11 @@ const computeSlots = async ({ date, duration, specialistId }) => {
   const open = toMinutes(hours.open); const close = toMinutes(hours.close);
   if (open === null || close === null || close <= open || !Number.isFinite(duration) || duration <= 0) return [];
   const blockedIntervals = [];
+  if (hours.breakStart || hours.breakEnd) {
+    const start = toMinutes(hours.breakStart), end = toMinutes(hours.breakEnd);
+    if (start === null || end === null || !(open < start && start < end && end < close)) return [];
+    blockedIntervals.push([start, end]);
+  }
   for (const b of blocked) {
     const txt = String(b).trim();
     if (txt === date) return [];
@@ -1166,8 +1209,8 @@ const computeSlots = async ({ date, duration, specialistId }) => {
   const overlaps = (s1, e1, s2, e2) => s1 < e2 && s2 < e1;
   const slots = [];
 
-  for (let t = open; t + duration <= close; t += SLOT_MINUTES) {
-    if (date === now.date && t < now.minutes + MIN_LEAD_MINUTES) continue;
+  for (let t = open; t + duration <= close; t += staff ? 1 : SLOT_MINUTES) {
+    if (date === now.date && t < now.minutes + (staff ? 1 : MIN_LEAD_MINUTES)) continue;
     if (blockedIntervals.some(([bs, be]) => overlaps(t, t + duration, bs, be))) continue;
 
     const clash = booked.filter(a => overlaps(t, t + duration, a.start, a.end));
@@ -1198,6 +1241,28 @@ app.get('/api/integrations/n8n/catalog', n8nApiGuard, async (req, res) => {
     const cfg = await dbGet("SELECT name, phone, whatsapp, address, hours, workingHours FROM salón_config WHERE id = 'main'");
     res.json({ success: true, salon: cfg ? { name: cfg.name, phone: cfg.phone, whatsapp: cfg.whatsapp, address: cfg.address, hours: cfg.hours, workingHours: parseJson(cfg.workingHours, []) } : null, currency: 'EUR', services, specialists });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+const publicTimes = async (date, serviceId) => {
+  const today = madridNow().date;
+  if (!isDateStr(date) || date < today || Date.parse(date) - Date.parse(today) > MAX_DAYS_AHEAD * 86400000) {
+    return {error: 'Selecciona una fecha válida dentro de los próximos ' + MAX_DAYS_AHEAD + ' días.'};
+  }
+  const svc = await loadServices([serviceId]);
+  if (svc.error) return {error: 'Servicio no disponible para reserva web. Contacta con el salón.'};
+  const slots = await computeSlots({date, duration: svc.totalDuration});
+  return {times: slots.map(slot => slot.time), name: svc.services[0].name};
+};
+
+app.get('/api/public/availability', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const data = await publicTimes(req.query.date, req.query.serviceId);
+    if (data.error) return res.status(400).json(data);
+    res.json({success: true, times: data.times});
+  } catch {
+    res.status(500).json({error: 'No se ha podido consultar la agenda.'});
+  }
 });
 
 app.get('/api/integrations/n8n/availability', n8nApiGuard, async (req, res) => {
@@ -1357,12 +1422,17 @@ app.get('/api/staff/config', requireStaff, async (req, res) => {
 app.put('/api/config', requireStaff, async (req, res) => {
   try {
     const { name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic, workingHours, blockedSlots, vacations, nailShapes, nailLengths, nailStyles, products, dashboardModules, legalTitular, legalNif, legalAddress, legalEmail, legalPhone, legalRegistry, legalCustomNotice, privacyCustomText, cookiesCustomText } = req.body;
+    if (!Array.isArray(workingHours) || workingHours.some(h => {
+      if (h.enabled === false) return false;
+      const times = h.breakStart || h.breakEnd ? [h.open,h.breakStart,h.breakEnd,h.close] : [h.open,h.close];
+      return times.some((t,i) => toMinutes(t) === null || (i > 0 && t <= times[i-1]));
+    })) return res.status(400).json({error:'Comprueba apertura, inicio y fin de pausa y cierre, en ese orden.'});
     const existing = await dbGet('SELECT id FROM salón_config WHERE id = ?', ['main']);
     const values = [name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic === undefined ? 1 : (calendarPublic ? 1 : 0), JSON.stringify(workingHours ?? []), JSON.stringify(blockedSlots ?? []), JSON.stringify(vacations ?? []), JSON.stringify(nailShapes ?? []), JSON.stringify(nailLengths ?? []), JSON.stringify(nailStyles ?? []), JSON.stringify(products ?? []), JSON.stringify(Array.isArray(dashboardModules) ? dashboardModules : []), legalTitular ?? '', legalNif ?? '', legalAddress ?? '', legalEmail ?? '', legalPhone ?? '', legalRegistry ?? '', legalCustomNotice ?? '', privacyCustomText ?? '', cookiesCustomText ?? '', new Date().toISOString()];
     if (existing) {
       await dbRun('UPDATE salón_config SET name=?, description=?, phone=?, email=?, address=?, hours=?, logo=?, coverPhoto=?, primaryColor=?, accentColor=?, backgroundColor=?, whatsapp=?, calendarPublic=?, workingHours=?, blockedSlots=?, vacations=?, nailShapes=?, nailLengths=?, nailStyles=?, products=?, dashboardModules=?, legalTitular=?, legalNif=?, legalAddress=?, legalEmail=?, legalPhone=?, legalRegistry=?, legalCustomNotice=?, privacyCustomText=?, cookiesCustomText=?, updatedAt=? WHERE id=?', [...values, 'main']);
     } else {
-      await dbRun('INSERT INTO salón_config (id,name,description,phone,email,address,hours,logo,coverPhoto,primaryColor,accentColor,backgroundColor,whatsapp,calendarPublic,workingHours,blockedSlots,vacations,nailShapes,nailLengths,nailStyles,products,dashboardModules,legalTitular,legalNif,legalAddress,legalEmail,legalPhone,legalRegistry,legalCustomNotice,privacyCustomText,cookiesCustomText,updatedAt) VALUES (??,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ['main', ...values]);
+      await dbRun(`INSERT INTO salón_config (id,name,description,phone,email,address,hours,logo,coverPhoto,primaryColor,accentColor,backgroundColor,whatsapp,calendarPublic,workingHours,blockedSlots,vacations,nailShapes,nailLengths,nailStyles,products,dashboardModules,legalTitular,legalNif,legalAddress,legalEmail,legalPhone,legalRegistry,legalCustomNotice,privacyCustomText,cookiesCustomText,updatedAt) VALUES (${['main', ...values].map(() => '?').join(',')})`, ['main', ...values]);
     }
     res.json({ success: true });
   } catch (err) { console.error('Error guardando configuración:', err); res.status(500).json({ error: err.message }); }
@@ -1728,6 +1798,11 @@ app.post('/api/booking-request', bookingRequestRateLimit, async (req, res) => {
       return res.status(400).json({ error: 'Revisa el servicio, la fecha, la hora y las notas (máximo 1.000 caracteres).' });
     }
 
+    const availability = await publicTimes(preferredDate, body.serviceId);
+    if (availability.error) return res.status(400).json(availability);
+    if (availability.name !== serviceType || !availability.times.includes(preferredTime)) {
+      return res.status(409).json({error: 'El servicio o la hora han cambiado. Vuelve a elegir fecha y hora.'});
+    }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const privacyPolicyVersion = String(body.privacyPolicyVersion || '2026-11-27').slice(0, 40);
@@ -1750,7 +1825,7 @@ app.post('/api/booking-request', bookingRequestRateLimit, async (req, res) => {
       requestId: id
     };
 
-    const salonNotificationEmail = process.env.SALON_NOTIFICATION_EMAIL || 'manuelalcalavilchez@gmail.com';
+    const salonNotificationEmail = process.env.SALON_NOTIFICATION_EMAIL?.trim();
     const emailResults = await Promise.all([
       sendEmail({
         to: clientEmail,
@@ -1768,7 +1843,7 @@ app.post('/api/booking-request', bookingRequestRateLimit, async (req, res) => {
     console.log('[booking-request] Resultado de correos:', JSON.stringify({
       client: emailResults[0].success,
       salon: emailResults[1].success,
-      salonRecipient: salonNotificationEmail
+      recipientConfigured: Boolean(salonNotificationEmail)
     }));
 
     res.status(201).json({ success: true, id });

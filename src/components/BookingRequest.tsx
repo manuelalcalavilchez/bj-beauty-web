@@ -13,6 +13,7 @@ import { apiService } from '../data/api';
 interface BookingRequestProps {
   setActiveTab: (tab: string) => void;
   initialServiceId?: string;
+  whatsappDigits: string;
 }
 
 type PublicService = { id: string; name: string; active?: number | boolean; duration?: number | null };
@@ -21,9 +22,9 @@ const FIELD_CLASS =
   'w-full min-h-12 rounded-xl border border-[#E3C77A]/70 bg-white px-4 text-[16px] text-[#14101A] placeholder:text-[#9C8A94] focus:border-[#E0407F] focus:outline-none focus:ring-2 focus:ring-[#E0407F]/30';
 const LABEL_CLASS = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wider text-[#5D4A57]';
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date());
 
-export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, initialServiceId }) => {
+export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, initialServiceId, whatsappDigits }) => {
   const [step, setStep] = useState<'form' | 'success'>('form');
   const [services, setServices] = useState<PublicService[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
@@ -64,11 +65,39 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
     };
   }, [initialServiceId]);
 
+  const [times, setTimes] = useState<string[]>([]);
+  const [slotMessage, setSlotMessage] = useState('');
+  useEffect(() => {
+    const {serviceType, preferredDate} = formData;
+    if (!serviceType || !preferredDate) return;
+    const controller = new AbortController();
+    setSlotMessage('Consultando horarios…');
+    const query = new URLSearchParams({serviceId: serviceType, date: preferredDate});
+    fetch('/api/public/availability?' + query, {signal: controller.signal})
+      .then(async response => {
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || !Array.isArray(data.times)) {
+          setSlotMessage(data.error || 'No se pudo consultar la agenda.');
+          return;
+        }
+        setTimes(data.times);
+        setSlotMessage(data.times.length ? '' : 'Sin horas libres. Elige otro día.');
+      }).catch(() => {
+        if (!controller.signal.aborted) setSlotMessage('No se pudo consultar la agenda. Prueba otra fecha o contacta con el salón.');
+      });
+    return () => controller.abort();
+  }, [formData.serviceType, formData.preferredDate]);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === 'preferredDate' || name === 'serviceType') {
+      setTimes([]);
+      setSlotMessage('');
+      setFormData(prev => ({ ...prev, [name]: value, preferredTime: '' }));
+    } else setFormData((prev) => ({ ...prev, [name]: value }));
     if (error) setError('');
   };
 
@@ -89,8 +118,8 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
       setError('Completa tu nombre, teléfono y email.');
       return;
     }
-    if (services.length > 0 && !formData.serviceType) {
-      setError('Selecciona el servicio que deseas.');
+    if (!selectedService || !times.includes(formData.preferredTime)) {
+      setError('Selecciona servicio, fecha y hora disponible.');
       return;
     }
 
@@ -101,7 +130,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
-          serviceType: selectedService?.name || '',
+          serviceType: selectedService.name, serviceId: selectedService.id,
           privacyAccepted: true,
           privacyPolicyVersion: '2026-11-27',
           createdAt: new Date().toISOString(),
@@ -109,6 +138,8 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
       });
 
       if (response.ok) {
+        setTimes([]);
+        setSlotMessage('');
         setStep('success');
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setFormData({
@@ -122,7 +153,12 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
         });
         setPrivacyAccepted(false);
       } else {
-        setError('No hemos podido enviar la solicitud. Inténtalo de nuevo en un momento.');
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || 'No hemos podido enviar la solicitud. Inténtalo de nuevo en un momento.');
+        if (response.status === 409) {
+          setTimes([]);
+          setFormData(prev => ({ ...prev, preferredDate: '', preferredTime: '' }));
+        }
       }
     } catch (err) {
       console.error('Error:', err);
@@ -149,13 +185,13 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
           </div>
           <div className="flex flex-col gap-2.5">
             <a
-              href="https://wa.me/34614118598?text=Hola%2C%20acabo%20de%20enviar%20una%20solicitud%20de%20cita%20en%20BJ%20Beauty"
+              href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent('Hola, acabo de enviar una solicitud de cita en BJ Beauty.')}`}
               target="_blank"
               rel="noreferrer"
               className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-[13px] font-bold text-white active:opacity-90"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Confirmar por WhatsApp
+              Consultar por WhatsApp
             </a>
             <button
               type="button"
@@ -314,7 +350,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
                   name="preferredDate"
                   value={formData.preferredDate}
                   onChange={handleChange}
-                  min={todayISO()}
+                  required min={todayISO()}
                   className={FIELD_CLASS}
                 />
               </div>
@@ -322,14 +358,12 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
                 <label htmlFor="preferredTime" className={LABEL_CLASS}>
                   Hora preferida
                 </label>
-                <input
-                  id="preferredTime"
-                  type="time"
-                  name="preferredTime"
-                  value={formData.preferredTime}
-                  onChange={handleChange}
-                  className={FIELD_CLASS}
-                />
+                <select required id="preferredTime" name="preferredTime" disabled={!times.length}
+                  value={formData.preferredTime} onChange={handleChange} className={FIELD_CLASS}>
+                  <option value="">Elige una hora</option>
+                  {times.map(time => <option key={time} value={time}>{time}</option>)}
+                </select>
+                <p role="status" className="text-sm">{slotMessage}</p>
               </div>
             </div>
 
@@ -385,7 +419,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !times.includes(formData.preferredTime)}
             className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#2B0F1E] text-[12px] font-bold uppercase tracking-[0.18em] text-[#FDEEF3] transition-opacity active:opacity-90 disabled:opacity-50"
           >
             {loading ? (
