@@ -274,6 +274,7 @@ test('web confirma servicios normales; los especiales bloquean hueco y requieren
   assert.equal(result.status,'Pendiente'); assert.ok(result.locator);
   const pending=await dbGet(db,'SELECT status,privacyAcceptedAt,privacyPolicyVersion,noticePending FROM appointments WHERE id=?',[result.id]);
   assert.equal(pending.status,'Pendiente'); assert.ok(pending.privacyAcceptedAt); assert.equal(pending.noticePending,'Aceptado por WhatsApp');
+  assert.equal(managerNotices.at(-1).text, `Solicitud pendiente de aprobación · BJ Beauty\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
   const noticeCount=managerNotices.length;
   assert.equal((await api('/api/integrations/n8n/appointments/'+result.id+'/confirm?phone=600000000',{method:'POST'})).status,403);
   assert.equal((await put('appointments/'+result.id,{status:'Completada'},token)).status,409);
@@ -281,6 +282,7 @@ test('web confirma servicios normales; los especiales bloquean hueco y requieren
   assert.deepEqual(confirms.map(r=>r.status),[200,200]);
   assert.equal(managerNotices.length,noticeCount+1);
   assert.equal((await dbGet(db,'SELECT noticeConfirmed FROM appointments WHERE id=?',[result.id])).noticeConfirmed,'Aceptado por WhatsApp');
+  assert.equal(managerNotices.at(-1).text, `Cita confirmada · BJ Beauty\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
   assert.equal((await put('services/'+service.id,{...service,approvalRequired:false},token)).status,200);
   const checkDate=new Date(Date.parse(bookingDate+'T12:00Z')+2*86400000).toISOString().slice(0,10);
   const confirmed=await post('booking-request',{...payload,preferredDate:checkDate});
@@ -348,4 +350,31 @@ test('una avería de avisos no deshace la reserva ni su aprobación por Staff', 
   const noticeCount=managerNotices.length;
   assert.equal((await confirm()).status,200);
   assert.equal(managerNotices.length,noticeCount);
+});
+
+
+test('si existe otro servicio activo, no se reescribe el catálogo demo parcialmente personalizado', async () => {
+  const dir=await mkdtemp(path.join(os.tmpdir(),'bj-demo-custom-'));
+  const file=path.join(dir,'custom.sqlite');
+  const secondPort=port+1;
+  let fixture,child;
+  try {
+    fixture=new sqlite3.Database(file);
+    await dbRun(fixture,'CREATE TABLE services (id TEXT PRIMARY KEY,name TEXT,duration INTEGER,price REAL,description TEXT,active INTEGER)');
+    for(const [id,duration,price] of [['diseno-laminado-cejas',1,10],['manicura',2,20],['pedicura',3,30],['custom-demo',45,35]]) {
+      await dbRun(fixture,'INSERT INTO services (id,name,duration,price,description,active) VALUES (?,?,?,?,?,1)',[id,id,duration,price,'Prueba sintética']);
+    }
+    await dbClose(fixture);fixture=null;
+    child=spawn(process.execPath,[path.join(process.cwd(),'server.js')],{cwd:process.cwd(),env:{...process.env,PORT:String(secondPort),HOST:'127.0.0.1',DB_PATH:file,STAFF_PIN:'',N8N_API_KEY:'',SMTP_USER:'',SMTP_PASS:'',SALON_NOTIFICATION_EMAIL:'',BJ_BOOKING_WEBHOOK_URL:'',BJ_BOOKING_WEBHOOK_KEY_FILE:''},stdio:'ignore'});
+    let ready=false;
+    for(let i=0;i<100;i++){try{const r=await fetch('http://127.0.0.1:'+secondPort+'/api/health');if(r.ok){ready=true;break}}catch{} await delay(100)}
+    assert.ok(ready);
+    fixture=new sqlite3.Database(file,sqlite3.OPEN_READONLY);
+    const rows=await new Promise((resolve,reject)=>fixture.all('SELECT id,duration,price FROM services ORDER BY id',(error,v)=>error?reject(error):resolve(v)));
+    assert.deepEqual(rows,[{id:'custom-demo',duration:45,price:35},{id:'diseno-laminado-cejas',duration:1,price:10},{id:'manicura',duration:2,price:20},{id:'pedicura',duration:3,price:30}]);
+  } finally {
+    if(fixture)await dbClose(fixture);
+    if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),delay(3000)]);if(child.exitCode===null)child.kill('SIGKILL')}
+    await rm(dir,{recursive:true,force:true});
+  }
 });
