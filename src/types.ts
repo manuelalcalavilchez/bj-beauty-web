@@ -38,7 +38,7 @@ export interface Appointment {
   clientPhone: string;
   clientEmail: string;
   notes?: string;
-  status: 'Confirmada' | 'Completada' | 'Cancelada';
+  status: 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
   createdAt: string;
 }
 
