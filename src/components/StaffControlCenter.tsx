@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, Settings2, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Appointment } from '../types';
-import { apiService } from '../data/api';
+import { apiService, warnAppointmentNotifications } from '../data/api';
 
 type StaffTask = { id: string; title: string; details?: string; dueDate?: string; status: 'Pendiente' | 'En curso' | 'Completada'; createdAt?: string };
-type WorkingHour = { day: string; open: string; close: string; enabled: boolean };
+type WorkingHour = { day: string; open: string; close: string; breakStart?: string; breakEnd?: string; enabled: boolean };
 type Props = {
   appointments: Appointment[];
   setAppointments: React.Dispatch<React.SetStateAction<Appointment[]>>;
@@ -57,7 +57,8 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
   const dayHours = workingHours.find(item => item.day === DAY_NAMES[dateObj.getDay()]);
   const startMinute = dayHours?.enabled ? toMinutes(dayHours.open) : 9 * 60;
   const endMinute = dayHours?.enabled ? toMinutes(dayHours.close) : 19 * 60;
-  const totalOpenMinutes = Math.max(60, endMinute - startMinute);
+  const pause = dayHours?.breakStart && dayHours.breakEnd ? toMinutes(dayHours.breakEnd) - toMinutes(dayHours.breakStart) : 0;
+  const totalOpenMinutes = Math.max(1, endMinute - startMinute - pause);
   const occupiedMinutes = confirmedToday.reduce((sum, appt) => sum + Math.max(0, Number(appt.totalDuration || 0)), 0);
   const occupancy = dayHours?.enabled ? Math.min(100, Math.round(occupiedMinutes / totalOpenMinutes * 100)) : 0;
   const todayLabel = dateObj.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -75,15 +76,15 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
   const appointmentsForDate = (date: Date) => appointments
     .filter(item => item.date === toDateKey(date) && item.status !== 'Cancelada')
     .sort((a, b) => a.time.localeCompare(b.time));
-  const toggleAppointmentCompleted = async (id: string, completed: boolean) => {
-    const status = completed ? 'Completada' : 'Confirmada';
-    setAppointments(prev => prev.map(item => item.id === id ? { ...item, status } : item));
+  const setAppointmentStatus = async (id: string, status: 'Completada' | 'Confirmada') => {
     const result = await apiService.updateAppointment(id, { status });
-    if (!result?.success) {
-      setAppointments(prev => prev.map(item => item.id === id ? { ...item, status: completed ? 'Confirmada' : 'Completada' } : item));
-      window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
+    if (result?.success) {
+      setAppointments(prev => prev.map(item => item.id === id ? { ...item, status } : item));
+      warnAppointmentNotifications(result);
     }
+    else window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
   };
+  const toggleAppointmentCompleted = (id: string, completed: boolean) => setAppointmentStatus(id, completed ? 'Completada' : 'Confirmada');
 
   const changeDate = (offset: number) => { const next = new Date(`${selectedDate}T12:00:00`); next.setDate(next.getDate() + offset); setSelectedDate(toDateKey(next)); };
 
@@ -137,7 +138,7 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
     const result = await apiService.createAppointment(appointment);
     setBookingSaving(false);
     if (!result?.success) { setBookingError(result?.error || 'No se pudo guardar la cita.'); return; }
-    setAppointments(prev => [appointment, ...prev]);
+    setAppointments(prev => [{...appointment, ...result}, ...prev]);
     setSelectedDate(appointment.date);
     setShowBookingForm(false);
     setBooking({ clientName: '', clientPhone: '', clientEmail: '', serviceId: '', specialistId: 'any', date: toDateKey(new Date()), time: '10:00', notes: '' });
@@ -249,11 +250,12 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
                   const serviceLabel = appt.serviceIds.map(id => services.find(service => service.id === id)?.name).filter(Boolean).join(' + ') || 'Servicio';
                   const specialist = specialists.find(item => item.id === appt.specialistId)?.name;
                   const completed = appt.status === 'Completada';
-                  return <label key={appt.id} className={`flex items-center gap-3 rounded-xl border p-3 transition ${completed ? 'border-emerald-200 bg-emerald-50' : 'border-pink-100 bg-white'}`}>
-                    <input type="checkbox" checked={completed} onChange={event => toggleAppointmentCompleted(appt.id, event.target.checked)} aria-label={`Marcar cita de ${appt.clientName} como realizada`} className="h-5 w-5 shrink-0 accent-emerald-600" />
+                  return <div key={appt.id} className={`flex items-center gap-3 rounded-xl border p-3 transition ${completed ? 'border-emerald-200 bg-emerald-50' : 'border-pink-100 bg-white'}`}>
+                    <input type="checkbox" checked={completed} disabled={appt.status === 'Pendiente'} onChange={event => toggleAppointmentCompleted(appt.id, event.target.checked)} aria-label={`Marcar cita de ${appt.clientName} como realizada`} className="h-5 w-5 shrink-0 accent-emerald-600" />
                     <span className="min-w-0 flex-1"><strong className={`block text-sm ${completed ? 'text-emerald-900 line-through' : 'text-[#2B0F1E]'}`}>{appt.time} · {appt.clientName}</strong><span className="block truncate text-xs text-neutral-500">{serviceLabel}{specialist ? ` · ${specialist}` : ''}</span></span>
-                    <span className="shrink-0 text-xs font-semibold text-neutral-500">{completed ? 'Realizada' : 'Pendiente'}</span>
-                  </label>;
+                    <span className="shrink-0 text-xs font-semibold text-neutral-500">{completed ? 'Realizada' : appt.status === 'Pendiente' ? 'Por confirmar' : 'Confirmada'}</span>
+                    {appt.status === 'Pendiente' && <button onClick={() => setAppointmentStatus(appt.id,'Confirmada')} className="rounded bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">Confirmar</button>}
+                  </div>;
                 })}
               </div>}
             </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Calendar, Users, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
-import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
+import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT, warnAppointmentNotifications } from '../data/api';
 import { BJLogo } from './BJLogo';
 import { StaffControlCenter } from './StaffControlCenter';
 import { GrowthPanel } from './GrowthPanel';
@@ -81,7 +81,7 @@ interface SalonConfig {
   logo: string;
   coverPhoto: string;
   calendarPublic: boolean;
-  workingHours: Array<{ day: string; open: string; close: string; enabled: boolean }>;
+  workingHours: Array<{ day: string; open: string; close: string; breakStart?: string; breakEnd?: string; enabled: boolean }>;
   blockedSlots: string[];
   vacations: string[];
   nailShapes: string[];
@@ -109,12 +109,12 @@ interface AdminPanelProps {
 }
 
 const DEFAULT_WORKING_HOURS = [
-  { day: 'Lunes', open: '09:00', close: '19:00', enabled: true },
-  { day: 'Martes', open: '09:00', close: '19:00', enabled: true },
-  { day: 'Miércoles', open: '09:00', close: '19:00', enabled: true },
-  { day: 'Jueves', open: '09:00', close: '19:00', enabled: true },
-  { day: 'Viernes', open: '09:00', close: '19:00', enabled: true },
-  { day: 'Sábado', open: '09:00', close: '13:00', enabled: true },
+  { day: 'Lunes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+  { day: 'Martes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+  { day: 'Miércoles', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+  { day: 'Jueves', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+  { day: 'Viernes', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
+  { day: 'Sábado', open: '09:00', breakStart: '13:00', breakEnd: '17:00', close: '20:00', enabled: true },
   { day: 'Domingo', open: '10:00', close: '14:00', enabled: false }
 ];
 
@@ -447,14 +447,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const newService = {
       id: `s${Date.now()}`,
       name: 'Nuevo Servicio',
-      duration: null,
-      price: null,
+      duration: 60,
+      price: 20,
       description: '',
       shortDescription: '',
       longDescription: '',
       category: 'diseno_personalizado',
       icon: 'sparkles',
       featured: false,
+      approvalRequired: null,
       sortOrder: services.length + 1,
       instagramSource: ''
     };
@@ -481,8 +482,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const updateAppointmentStatus = async (id: string, status: 'Confirmada' | 'Completada' | 'Cancelada') => {
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
-    await apiService.updateAppointment(id, { status });
+    const result = await apiService.updateAppointment(id, { status });
+    if (result?.success) {
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+      warnAppointmentNotifications(result);
+    } else {
+      window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
+    }
   };
 
   const updateDesignStatus = async (id: string, status: 'Pendiente' | 'Preparado en cabina' | 'Realizado') => {
@@ -498,7 +504,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       alert('Para confirmar una cita primero hay que tener fecha y hora solicitadas.');
       return;
     }
-    setConfirmServices([]);
+    const selected = services.find(s => s.name === request.serviceType);
+    setConfirmServices(selected ? [selected.id] : []);
     setConfirmAddons([]);
     setConfirmSpecialist('any');
     setConfirmingRequest(request);
@@ -514,8 +521,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     ].reduce((a: number, b: number) => a + b, 0);
 
     const totalDuration = [
-      ...confirmServices.map(id => services.find((s: any) => s.id === id)?.durationMinutes || 0),
-      ...confirmAddons.map(id => services.find((s: any) => s.id === id)?.durationMinutes || 0)
+      ...confirmServices.map(id => services.find((s: any) => s.id === id)?.duration || 0),
+      ...confirmAddons.map(id => services.find((s: any) => s.id === id)?.duration || 0)
     ].reduce((a: number, b: number) => a + b, 0);
 
     const newAppointment: Appointment = {
@@ -538,12 +545,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     const result = await apiService.createAppointment(newAppointment);
     if (result?.success) {
-      setAppointments(prev => [newAppointment, ...prev]);
+      setAppointments(prev => [{...newAppointment, ...result}, ...prev]);
       await apiService.updateBookingRequest(request.id, 'Confirmada');
       await reloadBookingRequests();
       setConfirmingRequest(null);
     } else {
-      alert('No se pudo crear la cita. Comprueba que la API está en marcha.');
+      alert(result?.error || 'No se pudo crear la cita. Revisa la agenda.');
     }
   };
 
@@ -831,7 +838,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <textarea
                     value={editingConfig.hours}
                     onChange={(e) => setEditingConfig({...editingConfig, hours: e.target.value})}
-                    placeholder="Lunes a viernes: 09:00–19:00 · Sábados: 09:00–13:00"
+                    placeholder="09:00–13:00 y 17:00–20:00"
                     className="w-full px-4 py-3 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E0407F] min-h-20"
                   />
                   <p className="mt-1.5 text-[11px] text-neutral-500">Es solo un texto informativo. El horario que utiliza el agente para ofrecer citas se configura día por día en «Horario operativo».</p>
@@ -840,28 +847,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="rounded-2xl border border-neutral-200 p-5 space-y-4">
                   <div>
               <h3 className="text-sm font-bold text-[#2B0F1E]">Horario operativo por día</h3>
-              <p className="text-[11px] text-neutral-500">La cabina podrá usar esta configuración para calcular disponibilidad.</p>
+              <p className="text-[11px] text-neutral-500">Indica apertura y cierre. Activa Pausa para dividir el día en dos turnos. Desmarca el día si cierras.</p>
                   </div>
                   <div className="space-y-2">
                     {editingConfig.workingHours.map((item, index) => (
-                      <div key={item.day} className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[90px_1fr_1fr_auto] gap-1 sm:gap-2 items-center">
-                        <span className="text-xs font-semibold">{item.day}</span>
-                        <input type="time" value={item.open} disabled={!item.enabled}
-                          onChange={(e) => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, open:e.target.value} : h)}))}
-                          className="px-2 py-2 border rounded-lg text-xs disabled:bg-neutral-100" />
-                        <input type="time" value={item.close} disabled={!item.enabled}
-                          onChange={(e) => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, close:e.target.value} : h)}))}
-                          className="px-2 py-2 border rounded-lg text-xs disabled:bg-neutral-100" />
-                        <input type="checkbox" checked={item.enabled}
-                          onChange={(e) => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, enabled:e.target.checked} : h)}))}
-                          className="w-4 h-4 accent-[#2B0F1E]" />
+                      <div key={item.day} className="rounded-xl border p-3 space-y-2 text-xs">
+                        <label className="flex items-center gap-2 font-semibold">
+                          <input type="checkbox" checked={item.enabled} onChange={e => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, enabled:e.target.checked} : h)}))} />
+                          {item.day}
+                        </label>
+                        {item.enabled && <>
+                          <label className="flex items-center gap-2">
+                            <input type="checkbox" checked={!!(item.breakStart || item.breakEnd)}
+                              onChange={e => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, breakStart:e.target.checked?'13:00':'', breakEnd:e.target.checked?'17:00':''} : h)}))} />
+                            Pausa
+                          </label>
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                            {(['open','breakStart','breakEnd','close'] as const).map((field,n) =>
+                              (n===0 || n===3 || item.breakStart || item.breakEnd) &&
+                              <label key={field} className="min-w-0">{['Apertura','Inicio de pausa','Fin de pausa','Cierre'][n]}
+                                <input type="time" value={item[field] || ''} className="block p-2 w-full border rounded-lg"
+                                  onChange={e => setEditingConfig(prev => ({...prev, workingHours: prev.workingHours.map((h,i) => i===index ? {...h, [field]:e.target.value} : h)}))} />
+                              </label>)}
+                          </div>
+                        </>}
                       </div>
                     ))}
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-                  <strong>Importante:</strong> estos horarios, bloqueos y cierres se aplican al cálculo de disponibilidad del agente de WhatsApp (n8n). El formulario público de la web envía solicitudes para revisión; no consulta todavía estos bloqueos, así que Staff debe revisar y confirmar cada petición.
+                  <strong>Importante:</strong> la web y el agente consultan estos horarios, bloqueos y cierres. Una solicitud pendiente no reserva el hueco. Revisa la agenda antes de confirmar.
                 </div>
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <section className="rounded-2xl border border-neutral-200 p-4 sm:p-5 space-y-4">
@@ -1012,7 +1028,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setSalonConfig(editingConfig);
                         alert('Configuración guardada en la base de datos.');
                       } else {
-                        alert('No se pudo guardar la configuración.');
+                        alert(saved?.error || 'No se pudo guardar la configuración.');
                       }
                     }}
                     className="px-6 py-3 bg-[#2B0F1E] text-[#FDEEF3] text-xs font-bold uppercase rounded-xl hover:bg-[#A32A5F] transition-all flex items-center gap-2"
@@ -1443,6 +1459,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <input type="checkbox" checked={Boolean(editingService.featured)} onChange={(e) => setEditingService({ ...editingService, featured: e.target.checked })} />
                                 Marcar como destacado
                               </label>
+                              <label className="block text-[11px] font-medium text-neutral-600">Confirmación de reservas
+                                <select value={editingService.approvalRequired == null ? 'auto' : Number(editingService.approvalRequired) === 1 ? 'required' : 'direct'} onChange={e => setEditingService({...editingService, approvalRequired: e.target.value === 'auto' ? null : e.target.value === 'required' ? 1 : 0})} className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-2 py-2 text-xs">
+                                  <option value="auto">Según el tipo de servicio</option>
+                                  <option value="required">Requiere confirmación del salón</option>
+                                  <option value="direct">Confirmar automáticamente</option>
+                                </select>
+                              </label>
                               <div className="p-2.5 rounded-xl bg-[#FFF7FA] border border-[#E3C77A]/60 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#2B0F1E] uppercase">Icono del servicio</span>
@@ -1529,7 +1552,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <>
                               <button
                                 onClick={async () => {
+                                  if (!editingService.name?.trim() || !Number.isInteger(editingService.duration) || editingService.duration <= 0 || !(editingService.price > 0)) {
+                                    alert('Indica nombre, duración en minutos enteros y precio mayor que cero.');
+                                    return;
+                                  }
                                   const saved = await apiService.updateService(editingService.id, editingService);
+                                  if (!saved?.success) alert(saved?.error || 'No se pudo guardar el servicio.');
                                   if (saved?.success) {
                                     setServices(prev => prev.map(s => s.id === editingService.id ? editingService : s));
                                     setEditingService(null);
@@ -1950,6 +1978,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${
                                 appt.status === 'Confirmada' ? 'bg-[#E0407F]/20 text-[#2B0F1E]' :
                                 appt.status === 'Completada' ? 'bg-[#2B0F1E] text-[#FDEEF3]' :
+                                appt.status === 'Pendiente' ? 'bg-amber-100 text-amber-800' :
                                 'bg-rose-100 text-rose-700'
                               }`}>
                                 {appt.status}
@@ -1960,12 +1989,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <input
                                   type="checkbox"
                                   checked={appt.status === 'Completada'}
+                                  disabled={appt.status === 'Cancelada' || appt.status === 'Pendiente'}
                                   onChange={event => updateAppointmentStatus(appt.id, event.target.checked ? 'Completada' : 'Confirmada')}
                                   aria-label={`Marcar cita de ${appt.clientName} como realizada`}
                                   className="h-4 w-4 accent-emerald-600"
                                 />
                                 Realizada
                               </label>
+                              {appt.status === 'Pendiente' && <button onClick={() => updateAppointmentStatus(appt.id, 'Confirmada')} className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-semibold">Confirmar cita</button>}
                               {appt.status !== 'Cancelada' && (
                                 <button
                                   onClick={() => updateAppointmentStatus(appt.id, 'Cancelada')}

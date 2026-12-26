@@ -1,37 +1,34 @@
 # BJ Beauty · Web y reservas
 
-Estética y bienestar: diseño y laminado de cejas, manicura y pedicura. WhatsApp 611 296 406.
+Aplicación de estética y bienestar: diseño y laminado de cejas, manicura y pedicura. Incluye web pública, reservas, Cabina Staff, agenda, clientes, galería, bonos, ofertas y API para el agente n8n.
 
-Proyecto derivado de la plantilla `las-greenlanters-nails` (Vite + React + Express + SQLite).
+Este repositorio es la fuente de verdad del código desplegable: React/Vite, Express, SQLite, plantillas de correo, recursos públicos, Dockerfile, lockfile, migraciones y pruebas. El estado operativo (citas, clientes, galería cargada y configuración del salón) y las credenciales se guardan en el servidor, no en GitHub.
 
-## Arranque
+## Desarrollo reproducible
+
+Requisitos: Node.js 22, npm y, opcionalmente, Docker.
 
 ```bash
-cp .env.example .env     # rellena SMTP y STAFF_PIN
-npm install
-npm run dev:full         # compila Vite e inicia Express (web + API) en http://localhost:3000
+cp .env.example .env
+npm ci --legacy-peer-deps
+npm run lint
+npm test
+npm run build
+npm start
 ```
 
-## Notas
+Por defecto con la plantilla local, abrir `http://127.0.0.1:38275`. Para probar Staff, definir un PIN y secreto de sesión **de ensayo**, distintos de producción. Los tests crean bases SQLite temporales y un webhook local ficticio, sin SMTP ni avisos reales.
 
-- La portada, el logotipo (`src/components/BJLogo.tsx`) y los colores (rosa `#E0407F`, oro `#B8923A`, ciruela `#2B0F1E`) siguen el banner de BJ Beauty.
-- Textos, servicios y galería se editan desde Staff (Cabina Staff). El botón de contacto de la portada usa los campos `instagram_*` apuntando a WhatsApp.
-- Pendiente: precios y duración de cada servicio, horarios reales y fotos de galería.
+No apuntar `DB_PATH` de desarrollo a una base real. La plantilla usa `./data/bjbeauty.sqlite`; si una instalación local anterior conserva `./data/bjbeauty.db`, mantener explícitamente su ruta o migrar una copia verificada. Nunca crear una base vacía por error.
 
+## Despliegue
 
-## Despliegue en EasyPanel y almacenamiento persistente
+- [Guía reproducible EasyPanel, persistencia, backup y rollback](docs/DEPLOY-EASYPANEL.md).
+- [Contrato de n8n y avisos](docs/N8N-INTEGRATION.md).
+- `.env.easypanel.example`: ejemplo sin secretos del entorno del servicio.
+- `config/booking-notifications.example.json`: ejemplo del fichero privado opcional, con valores vacíos.
+- `scripts/sqlite-backup.cjs`: auditoría de esquema/conteos y backup online verificable.
 
-La aplicación guarda toda la información operativa en SQLite. En producción, la base de datos debe residir en un volumen persistente montado en `/app/data`.
+El Dockerfile construye el frontend desde el código, instala dependencias mediante `npm ci`, ejecuta el backend bajo Node 22 con usuario sin privilegios UID/GID 1000 y escucha en 38275. La ruta persistente de producción es `/data/bjbeauty.sqlite`.
 
-1. En el servicio de EasyPanel, abre **Storage / Persistent Storage** y crea un volumen llamado `bj-beauty-data`.
-2. Monta ese volumen en la ruta exacta `/app/data` del contenedor.
-3. Define `DB_PATH=/app/data/bjbeauty.db` en las variables de entorno.
-4. La imagen ejecuta Node con el usuario sin privilegios `node` (UID 1000). Si EasyPanel permite definir permisos del volumen, concede lectura y escritura a UID/GID 1000.
-5. Antes de activar el volumen en una instalación que ya tenga datos, haz una copia de seguridad de `/app/data/bjbeauty.db` y copia la base de datos existente al volumen. No montes un volumen vacío sobre el directorio actual sin rescatar primero la base de datos.
-6. Reinicia el servicio y comprueba que las citas, clientes, servicios, galería y configuración siguen presentes. Después, recrea el contenedor y repite la comprobación.
-
-La imagen declara `VOLUME ["/app/data"]` y establece `DB_PATH` por defecto. Esto documenta el punto de montaje, pero **no crea por sí solo el volumen persistente de EasyPanel**: el montaje debe configurarse en el servicio.
-
-### Copias de seguridad
-
-Copia periódicamente el archivo `bjbeauty.db` desde el volumen persistente a un almacenamiento independiente. Para una copia consistente de SQLite, utiliza `sqlite3 .backup` o detén brevemente el servicio antes de copiar el archivo; no dependas de copiar el fichero mientras se está escribiendo.
+No publicar credenciales, bases SQLite, archivos WAL/SHM, backups, contenido privado de clientes ni configuración de avisos. Desplegar desde un commit GitHub verificado y conservar una imagen anterior realmente restaurable.

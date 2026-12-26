@@ -25,3 +25,22 @@ newtab.json
 *.db
 *.sqlite
 *.sqlite3
+
+# Configuración privada y backups SQLite: nunca versionar.
+!.env.easypanel.example
+**/booking-notifications.json
+**/.prod-booking-notifications.json
+**/.prod-runtime-env.json
+**/.bj-runtime-env*.json
+**/.bj-backups/
+**/.bj-green/
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite-journal
+**/*.sqlite3-wal
+**/*.sqlite3-shm
+**/*.sqlite3-journal
+**/*webhook.key

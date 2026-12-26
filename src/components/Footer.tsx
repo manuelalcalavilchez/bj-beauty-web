@@ -13,6 +13,7 @@ import {
 
 export const Footer: React.FC = () => {
   const [contactConfig, setContactConfig] = useState({
+    hours: '',
     phone: '611296406',
     whatsapp: '34614118598',
   });
@@ -24,6 +25,7 @@ export const Footer: React.FC = () => {
       apiService.getConfig().then((cfg) => {
         if (!cancelled && cfg && typeof cfg === 'object') {
           setContactConfig({
+            hours: String(cfg.hours || ''),
             phone: String(cfg.phone || '611296406'),
             whatsapp: String(cfg.whatsapp || '34614118598'),
           });
@@ -65,6 +67,7 @@ export const Footer: React.FC = () => {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
         <div className="flex flex-col items-center gap-1.5 md:items-start">
           <BJLogo variant="compact" />
+          {contactConfig.hours && <p className="max-w-xs whitespace-pre-line text-sm font-medium">{contactConfig.hours}</p>}
           <p className="max-w-xs text-[13px] leading-relaxed text-[#4A3945]">
             Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura
           </p>

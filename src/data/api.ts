@@ -45,6 +45,21 @@ const apiFetch = async (url: string, init: RequestInit = {}) => {
   return res;
 };
 
+export interface AppointmentUpdateResult {
+  success?: boolean;
+  error?: string;
+  notification?: 'enviado' | 'no enviado' | null;
+  managerNotification?: string | null;
+}
+
+// La cita ya está guardada aunque la entrega del aviso externo no se confirme.
+export function warnAppointmentNotifications(result: AppointmentUpdateResult) {
+  if (result.notification === 'no enviado') window.alert('Estado guardado, pero no se pudo enviar el correo.');
+  if (result.managerNotification && result.managerNotification !== 'Aceptado por WhatsApp') {
+    window.alert('Cita guardada, pero el aviso de WhatsApp no se ha confirmado.');
+  }
+}
+
 export interface SiteContentResponse {
   content: Record<string, string>;
   defaults: Record<string, string>;
@@ -208,7 +223,7 @@ export const apiService = {
     }
   },
 
-  async updateAppointment(id: string, data: any) {
+  async updateAppointment(id: string, data: {status?: string; notes?: string | null}): Promise<AppointmentUpdateResult> {
     try {
       const res = await apiFetch(`${API_BASE}/appointments/${id}`, {
         method: 'PUT',
@@ -218,7 +233,7 @@ export const apiService = {
       return res.json();
     } catch (err) {
       console.error('Error updating appointment:', err);
-      return { error: err };
+      return { error: err instanceof Error ? err.message : 'No se pudo actualizar el estado de la cita.' };
     }
   },
 
