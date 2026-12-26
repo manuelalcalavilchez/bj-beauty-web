@@ -455,6 +455,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       category: 'diseno_personalizado',
       icon: 'sparkles',
       featured: false,
+      approvalRequired: null,
       sortOrder: services.length + 1,
       instagramSource: ''
     };
@@ -481,8 +482,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const updateAppointmentStatus = async (id: string, status: 'Confirmada' | 'Completada' | 'Cancelada') => {
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
-    await apiService.updateAppointment(id, { status });
+    const result = await apiService.updateAppointment(id, { status });
+    if (result?.success) {
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+    } else {
+      window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
+    }
   };
 
   const updateDesignStatus = async (id: string, status: 'Pendiente' | 'Preparado en cabina' | 'Realizado') => {
@@ -1453,6 +1458,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <input type="checkbox" checked={Boolean(editingService.featured)} onChange={(e) => setEditingService({ ...editingService, featured: e.target.checked })} />
                                 Marcar como destacado
                               </label>
+                              <label className="block text-[11px] font-medium text-neutral-600">Confirmación de reservas
+                                <select value={editingService.approvalRequired == null ? 'auto' : Number(editingService.approvalRequired) === 1 ? 'required' : 'direct'} onChange={e => setEditingService({...editingService, approvalRequired: e.target.value === 'auto' ? null : e.target.value === 'required' ? 1 : 0})} className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-2 py-2 text-xs">
+                                  <option value="auto">Según el tipo de servicio</option>
+                                  <option value="required">Requiere confirmación del salón</option>
+                                  <option value="direct">Confirmar automáticamente</option>
+                                </select>
+                              </label>
                               <div className="p-2.5 rounded-xl bg-[#FFF7FA] border border-[#E3C77A]/60 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#2B0F1E] uppercase">Icono del servicio</span>
@@ -1965,6 +1977,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <span className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${
                                 appt.status === 'Confirmada' ? 'bg-[#E0407F]/20 text-[#2B0F1E]' :
                                 appt.status === 'Completada' ? 'bg-[#2B0F1E] text-[#FDEEF3]' :
+                                appt.status === 'Pendiente' ? 'bg-amber-100 text-amber-800' :
                                 'bg-rose-100 text-rose-700'
                               }`}>
                                 {appt.status}
@@ -1975,12 +1988,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <input
                                   type="checkbox"
                                   checked={appt.status === 'Completada'}
+                                  disabled={appt.status === 'Cancelada' || appt.status === 'Pendiente'}
                                   onChange={event => updateAppointmentStatus(appt.id, event.target.checked ? 'Completada' : 'Confirmada')}
                                   aria-label={`Marcar cita de ${appt.clientName} como realizada`}
                                   className="h-4 w-4 accent-emerald-600"
                                 />
                                 Realizada
                               </label>
+                              {appt.status === 'Pendiente' && <button onClick={() => updateAppointmentStatus(appt.id, 'Confirmada')} className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-semibold">Confirmar cita</button>}
                               {appt.status !== 'Cancelada' && (
                                 <button
                                   onClick={() => updateAppointmentStatus(appt.id, 'Cancelada')}
