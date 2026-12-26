@@ -25,6 +25,7 @@ let server;
 let mockWebhook;
 let demoMigration;
 const managerNotices=[];
+let rejectNextNotice=false;
 const serverOutput = [];
 
 const dbRun = (database, sql, params = []) => new Promise((resolve, reject) => {
@@ -50,6 +51,7 @@ before(async () => {
     let body=''; req.on('data',chunk=>{body+=chunk;}); req.on('end',()=>{
       if(req.headers['x-bj-booking-key'] !== 'synthetic-only') {res.writeHead(401);res.end('{}');return;}
       managerNotices.push(JSON.parse(body));
+      if(rejectNextNotice){rejectNextNotice=false;res.writeHead(503,{'Content-Type':'application/json'});res.end('{}');return;}
       res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({key:{id:'local-'+managerNotices.length}}));
     });
   });
@@ -321,4 +323,29 @@ test('Staff conserva notas al cambiar estado y no reactiva citas canceladas', as
   assert.equal((await update(id,{status:'Completada'})).status,409);
   assert.deepEqual(await dbGet(db,'SELECT status,notes FROM appointments WHERE id=?',[id]),{status:'Cancelada',notes:'Nota modificada'});
   assert.equal((await update('missing-synthetic',{status:'Confirmada'})).status,404);
+});
+
+
+test('una avería de avisos no deshace la reserva ni su aprobación por Staff', async () => {
+  const login=await fetch(baseUrl+'/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:staffPin})});
+  const headers={Authorization:'Bearer '+(await login.json()).token,'Content-Type':'application/json'};
+  const service=await dbGet(db,"SELECT * FROM services WHERE id='pedicura'");
+  const updated=await fetch(baseUrl+'/api/services/'+service.id,{method:'PUT',headers,body:JSON.stringify({...service,approvalRequired:true})});
+  assert.equal(updated.status,200);
+  const date=new Date(Date.parse(bookingDate+'T12:00Z')+4*86400000).toISOString().slice(0,10);
+  rejectNextNotice=true;
+  const created=await api('/api/integrations/n8n/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientName:'Ensayo aviso fallido',clientPhone:'600000004',clientEmail:'local@example.invalid',serviceIds:[service.id],date,time:'09:00'})});
+  assert.equal(created.status,201);
+  const body=await created.json();
+  assert.equal(body.appointment.status,'Pendiente');
+  assert.equal(body.managerNotification,'Envio sin confirmar');
+  rejectNextNotice=true;
+  const confirm=()=>fetch(baseUrl+'/api/appointments/'+body.appointment.id,{method:'PUT',headers,body:JSON.stringify({status:'Confirmada'})});
+  const res=await confirm();
+  assert.equal(res.status,200);
+  assert.deepEqual(await res.json(),{success:true,notification:'no enviado',managerNotification:'Envio sin confirmar'});
+  assert.deepEqual(await dbGet(db,'SELECT status,noticePending,noticeConfirmed FROM appointments WHERE id=?',[body.appointment.id]),{status:'Confirmada',noticePending:'Envio sin confirmar',noticeConfirmed:'Envio sin confirmar'});
+  const noticeCount=managerNotices.length;
+  assert.equal((await confirm()).status,200);
+  assert.equal(managerNotices.length,noticeCount);
 });
