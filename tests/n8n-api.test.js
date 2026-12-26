@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -21,6 +22,8 @@ let tempDir;
 let dbPath;
 let db;
 let server;
+let mockWebhook;
+const managerNotices=[];
 const serverOutput = [];
 
 const dbRun = (database, sql, params = []) => new Promise((resolve, reject) => {
@@ -42,6 +45,15 @@ const api = (pathname, options = {}) => fetch(baseUrl + pathname, {
 before(async () => {
   tempDir = await mkdtemp(path.join(os.tmpdir(), 'bj-beauty-n8n-'));
   dbPath = path.join(tempDir, 'bjbeauty-test.db');
+  mockWebhook = http.createServer((req,res)=>{
+    let body=''; req.on('data',chunk=>{body+=chunk;}); req.on('end',()=>{
+      if(req.headers['x-bj-booking-key'] !== 'synthetic-only') {res.writeHead(401);res.end('{}');return;}
+      managerNotices.push(JSON.parse(body));
+      res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({key:{id:'local-'+managerNotices.length}}));
+    });
+  });
+  await new Promise(resolve=>mockWebhook.listen(0,'127.0.0.1',resolve));
+  await writeFile(path.join(tempDir,'booking-notifications.json'), JSON.stringify({url:'http://127.0.0.1:'+mockWebhook.address().port,key:'synthetic-only'}),{mode:0o600});
 
   // Simula la tabla histórica con el nombre mojibake que existe en producción.
   const legacyName = 'sal' + String.fromCharCode(0x00c3, 0x00b3) + 'n_config';
@@ -71,7 +83,9 @@ before(async () => {
       SLOT_MINUTES: '0',
       N8N_MIN_LEAD_MINUTES: '0',
       SMTP_USER: '',
-      SMTP_PASS: ''
+      SMTP_PASS: '',
+      BJ_BOOKING_WEBHOOK_URL: '',
+      BJ_BOOKING_WEBHOOK_KEY_FILE: ''
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -111,6 +125,7 @@ after(async () => {
     await Promise.race([new Promise(resolve => server.once('exit', resolve)), delay(3000)]);
     if (server.exitCode === null) server.kill('SIGKILL');
   }
+  if (mockWebhook) await new Promise(resolve=>mockWebhook.close(resolve));
   if (db) await dbClose(db);
   if (tempDir) await rm(tempDir, { recursive: true, force: true });
 });
@@ -206,37 +221,52 @@ test('exige teléfono al cancelar y no permite reactivar una cita cancelada', as
   const cancelled = await api('/api/integrations/n8n/appointments/existing-test/cancel?phone=611296406', { method: 'POST' });
   assert.equal(cancelled.status, 200);
   const reactivated = await api('/api/integrations/n8n/appointments/existing-test/confirm?phone=611296406', { method: 'POST' });
-  assert.equal(reactivated.status, 409);
+  assert.equal(reactivated.status, 403);
 });
 test('la web comparte horarios y bloqueos con la agenda sin publicar datos internos', async () => {
   const response = await fetch(baseUrl + '/api/public/availability?date=' + bookingDate + '&serviceId=manicura');
   assert.equal(response.status, 200);
   const expected = await (await api('/api/integrations/n8n/availability?date=' + bookingDate + '&serviceIds=manicura')).json();
-  assert.deepEqual(await response.json(), {success: true, times: expected.slots.map(slot => slot.time)});
+  assert.deepEqual(await response.json(), {success: true, times: expected.slots.map(slot => slot.time),requiresApproval:false});
   assert.equal((await fetch(baseUrl + '/api/public/availability?date=2026-02-31&serviceId=manicura')).status, 400);
 });
 
-test('la solicitud no ocupa el hueco, solo una confirmación concurrente lo reserva', async () => {
+test('web confirma servicios normales; los especiales bloquean hueco y requieren Staff', async () => {
   const post = (url, body, token = '') => fetch(baseUrl + '/api/' + url, {
-    method: 'POST', headers: {'Content-Type':'application/json', Authorization:'Bearer ' + token},
-    body: JSON.stringify(body)
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)
   });
-  const service = await dbGet(db, "SELECT name FROM services WHERE id='manicura'");
-  const request = {serviceType: service.name, serviceId:'manicura', preferredDate:bookingDate,
-    preferredTime:'10:00', clientName:'Prueba local', clientPhone:'600000000',
-    clientEmail:'local@example.invalid', privacyAccepted:true};
-  assert.equal((await post('booking-request', {...request, preferredTime:'09:30'})).status,409);
-  const pending = await post('booking-request',request);
-  assert.equal(pending.status,201);
-  const {id} = await pending.json();
-  assert.equal((await dbGet(db,'SELECT status FROM booking_requests WHERE id=?',[id])).status,'Pendiente');
-  const {token} = await (await post('staff/login',{pin:staffPin})).json();
-  const appt = {...request,date:bookingDate,time:'10:00',serviceIds:['manicura'],specialistId:'any',totalDuration:0,totalPrice:0};
-  assert.equal((await post('appointments',{...appt,time:'09:30'},token)).status,409);
-  const results = await Promise.all(['one','two'].map(key => post('appointments',{...appt,id:key,locator:key},token)));
-  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
-  assert.deepEqual(await dbGet(db,"SELECT totalPrice,totalDuration FROM appointments WHERE id IN ('one','two')"),{totalPrice:20,totalDuration:30});
-  assert.equal((await post('booking-request',request)).status,409);
+  const put = (url, body, token) => fetch(baseUrl + '/api/' + url, {
+    method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)
+  });
+  const service = await dbGet(db,"SELECT * FROM services WHERE id='manicura'");
+  const payload = {serviceType:service.name,serviceId:service.id,preferredDate:bookingDate,
+    preferredTime:'10:00',clientName:'Prueba local',clientPhone:'600000000',
+    clientEmail:'local@example.invalid',privacyAccepted:true};
+  assert.equal((await post('booking-request',{...payload,preferredTime:'09:30'})).status,409);
+  const {token}=await (await post('staff/login',{pin:staffPin})).json();
+  assert.equal((await put('services/'+service.id,{...service,approvalRequired:true},token)).status,200);
+  assert.equal((await dbGet(db,"SELECT approvalRequired FROM services WHERE id='manicura'")).approvalRequired,1);
+  const availability = await (await fetch(baseUrl+'/api/public/availability?serviceId=manicura&date='+bookingDate)).json();
+  assert.equal(availability.requiresApproval,true);
+  const requests = await Promise.all([post('booking-request',payload),post('booking-request',{...payload,clientPhone:'600000001'})]);
+  assert.deepEqual(requests.map(r=>r.status).sort(),[201,409]);
+  const result=await requests.find(r=>r.status===201).json();
+  assert.equal(result.status,'Pendiente'); assert.ok(result.locator);
+  const pending=await dbGet(db,'SELECT status,privacyAcceptedAt,privacyPolicyVersion,noticePending FROM appointments WHERE id=?',[result.id]);
+  assert.equal(pending.status,'Pendiente'); assert.ok(pending.privacyAcceptedAt); assert.equal(pending.noticePending,'Aceptado por WhatsApp');
+  const noticeCount=managerNotices.length;
+  assert.equal((await api('/api/integrations/n8n/appointments/'+result.id+'/confirm?phone=600000000',{method:'POST'})).status,403);
+  assert.equal((await put('appointments/'+result.id,{status:'Completada'},token)).status,409);
+  const confirms=await Promise.all([put('appointments/'+result.id,{status:'Confirmada'},token),put('appointments/'+result.id,{status:'Confirmada'},token)]);
+  assert.deepEqual(confirms.map(r=>r.status),[200,200]);
+  assert.equal(managerNotices.length,noticeCount+1);
+  assert.equal((await dbGet(db,'SELECT noticeConfirmed FROM appointments WHERE id=?',[result.id])).noticeConfirmed,'Aceptado por WhatsApp');
+  assert.equal((await put('services/'+service.id,{...service,approvalRequired:false},token)).status,200);
+  const checkDate=new Date(Date.parse(bookingDate+'T12:00Z')+2*86400000).toISOString().slice(0,10);
+  const confirmed=await post('booking-request',{...payload,preferredDate:checkDate});
+  assert.equal(confirmed.status,201); assert.equal((await confirmed.json()).status,'Confirmada');
+  const legacy=await post('booking-request',{...payload,serviceId:undefined,preferredDate:'',preferredTime:''});
+  assert.equal(legacy.status,201); assert.equal((await dbGet(db,'SELECT status FROM booking_requests WHERE id=?',[(await legacy.json()).id])).status,'Pendiente');
 });
 
 test('Staff cambia la jornada partida y no se ofrecen citas que crucen la pausa', async () => {
@@ -252,4 +282,25 @@ test('Staff cambia la jornada partida y no se ofrecen citas que crucen la pausa'
   await dbRun(db,"UPDATE services SET duration=60,price=20 WHERE id='manicura'");
   const {times} = await (await fetch(baseUrl+'/api/public/availability?serviceId=manicura&date='+date)).json();
   assert.deepEqual(times,['09:00','09:30','10:00','10:30','11:00','11:30','12:00','17:00','17:30','18:00','18:30','19:00']);
+});
+
+
+test('Staff conserva notas al cambiar estado y no reactiva citas canceladas', async () => {
+  await dbRun(db, "UPDATE appointments SET notes='Nota privada de prueba', status='Confirmada' WHERE id='existing-test'");
+  const login = await fetch(baseUrl+'/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:staffPin})});
+  const headers = {Authorization:'Bearer '+(await login.json()).token,'Content-Type':'application/json'};
+  const update = (id, body) => fetch(baseUrl+'/api/appointments/'+id,{method:'PUT',headers,body:JSON.stringify(body)});
+  const id='existing-test';
+  assert.equal((await update(id,{status:'Completada'})).status,200);
+  assert.deepEqual(await dbGet(db,'SELECT status,notes FROM appointments WHERE id=?',[id]),{status:'Completada',notes:'Nota privada de prueba'});
+  assert.equal((await update(id,{status:'Confirmada'})).status,200);
+  assert.equal((await update(id,{notes:'Nota modificada'})).status,200);
+  assert.deepEqual(await dbGet(db,'SELECT status,notes FROM appointments WHERE id=?',[id]),{status:'Confirmada',notes:'Nota modificada'});
+  assert.equal((await update(id,{status:'inventado'})).status,400);
+  assert.equal((await update(id,{status:'Cancelada'})).status,200);
+  assert.equal((await update(id,{status:'Cancelada'})).status,200);
+  assert.equal((await update(id,{status:'Confirmada'})).status,409);
+  assert.equal((await update(id,{status:'Completada'})).status,409);
+  assert.deepEqual(await dbGet(db,'SELECT status,notes FROM appointments WHERE id=?',[id]),{status:'Cancelada',notes:'Nota modificada'});
+  assert.equal((await update('missing-synthetic',{status:'Confirmada'})).status,404);
 });
