@@ -462,6 +462,7 @@ const initDatabase = async () => {
 
     await ensureColumn('appointments', 'lastActionSource', 'TEXT');
     await ensureColumn('appointments', 'lastActionAt', 'TEXT');
+    for (const field of ['noticeConfirmed','noticePending','privacyAcceptedAt','privacyPolicyVersion']) await ensureColumn('appointments', field, 'TEXT');
 
     // Tabla de diseños personalizados
     await dbRun(`
@@ -551,6 +552,7 @@ const initDatabase = async () => {
     await ensureColumn('services', 'instagramSource', 'TEXT');
     await ensureColumn('services', 'icon', 'TEXT');
     await ensureColumn('services', 'updatedAt', 'TEXT');
+    await ensureColumn('services', 'approvalRequired', 'INTEGER');
 
     // Tabla de especialistas
     await dbRun(`
@@ -939,26 +941,49 @@ app.post('/api/appointments', requireStaff, async (req, res) => {
 
 app.put('/api/appointments/:id', requireStaff, async (req, res) => {
   try {
-    const { status, notes } = req.body;
-
-    await dbRun(
-      'UPDATE appointments SET status = ?, notes = ?, updatedAt = ? WHERE id = ?',
-      [status, notes || '', new Date().toISOString(), req.params.id]
-    );
-
-    if (status === 'Cancelada') {
-      const appt = await dbGet('SELECT * FROM appointments WHERE id = ?', [req.params.id]);
-      if (appt?.clientEmail) {
-        sendEmail({
-          to: appt.clientEmail,
-          subject: `Tu cita ${appt.locator} ha sido cancelada  BJ Beauty`,
-          templateName: 'booking-cancelled.html',
-          vars: { clientName: appt.clientName, locator: appt.locator, date: appt.date, time: appt.time }
-        });
-      }
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const hasStatus = Object.hasOwn(body, 'status');
+    const hasNotes = Object.hasOwn(body, 'notes');
+    if ((!hasStatus && !hasNotes) ||
+        (hasStatus && !['Pendiente', 'Confirmada', 'Completada', 'Cancelada'].includes(body.status)) ||
+        (hasNotes && body.notes !== null && typeof body.notes !== 'string')) {
+      return res.status(400).json({ error: 'Estado o notas no válidos.' });
     }
-
-    res.json({ success: true });
+    const result = await withBookingLock(async () => {
+      const current = await dbGet('SELECT * FROM appointments WHERE id = ?', [req.params.id]);
+      if (!current) return { statusCode: 404, error: 'Cita no encontrada.' };
+      const target = hasStatus ? body.status : current.status;
+      if (current.status === 'Pendiente' && target === 'Completada') return {statusCode:409,error:'Primero debes confirmar la solicitud.'};
+      if (target === 'Pendiente' && current.status !== 'Pendiente') return {statusCode:409,error:'No se puede volver al estado Pendiente.'};
+      if (current.status === 'Cancelada' && target !== 'Cancelada') {
+        return { statusCode: 409, error: 'Una cita cancelada no puede reactivarse. Crea una reserva nueva.' };
+      }
+      if (current.status === target && (!hasNotes || (body.notes ?? '') === current.notes)) {
+        return { success: true };
+      }
+      const updated = await dbRun(
+        'UPDATE appointments SET status = ?, notes = CASE WHEN ? THEN ? ELSE notes END, lastActionSource = ?, lastActionAt = ?, updatedAt = ? WHERE id = ? AND status IS ?',
+        [target, hasNotes ? 1 : 0, String(body.notes ?? '').slice(0,1000), 'staff', new Date().toISOString(), new Date().toISOString(), req.params.id, current.status]
+      );
+      if (!updated.changes) return { statusCode: 409, error: 'La cita ha cambiado. Actualiza la lista.' };
+      const changed = current.status !== target;
+      const confirmation = changed && current.status === 'Pendiente' && target === 'Confirmada';
+      const cancellation = changed && target === 'Cancelada';
+      let notification = null, managerNotification = null;
+      if ((confirmation || cancellation) && current.clientEmail) {
+        const sent = await sendEmail({
+          to: current.clientEmail,
+          subject: confirmation ? 'Tu cita está confirmada · ' + current.locator + ' · BJ Beauty' : 'Tu cita ' + current.locator + ' ha sido cancelada · BJ Beauty',
+          templateName: confirmation ? 'booking-confirmed.html' : 'booking-cancelled.html',
+          vars:{clientName:current.clientName,locator:current.locator,date:current.date,time:current.time,totalPrice:current.totalPrice}
+        });
+        notification = sent.success ? 'Enviado' : 'No enviado';
+      }
+      if (confirmation) managerNotification = await notifyBookingManager(current,'Confirmada');
+      return { success: true, notification, managerNotification };
+    });
+    if (result.error) return res.status(result.statusCode).json({ error: result.error });
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1112,6 +1137,7 @@ const n8nSetStatus = async (req, res, targetStatus) => {
   try {
     const current = await dbGet('SELECT * FROM appointments WHERE id = ?', [req.params.id]);
     if (!current || !n8nOwns(current, req)) return res.status(404).json({ error: 'Cita no encontrada' });
+    if (targetStatus === 'Completada' && current.status === 'Pendiente') return res.status(409).json({error:'Primero debe confirmar la gerente desde Staff'});
     if (targetStatus === 'Completada' && !isPastAppointment(current)) return res.status(409).json({ error: 'No se puede completar una cita futura' });
     if (targetStatus === 'Confirmada' && current.status === 'Completada') return res.status(409).json({ error: 'Una cita completada no puede volver a Confirmada' });
     if (targetStatus === 'Confirmada' && current.status === 'Cancelada') return res.status(409).json({ error: 'Una cita cancelada no puede reactivarse mediante esta accion' });
@@ -1120,14 +1146,15 @@ const n8nSetStatus = async (req, res, targetStatus) => {
     if (targetStatus === 'Completada' && current.status === 'Cancelada') return res.status(409).json({ error: 'Una cita cancelada no puede completarse' });
     if (current.status === targetStatus) return res.json({ success: true, action: targetStatus, alreadySet: true, appointment: serializeAppointment(current) });
     const now = new Date().toISOString();
-    await dbRun('UPDATE appointments SET status = ?, lastActionSource = ?, lastActionAt = ?, updatedAt = ? WHERE id = ?', [targetStatus, 'n8n', now, now, req.params.id]);
+    const changed = await dbRun('UPDATE appointments SET status = ?, lastActionSource = ?, lastActionAt = ?, updatedAt = ? WHERE id = ? AND status IS ?', [targetStatus, 'n8n', now, now, req.params.id,current.status]);
+    if (!changed.changes) return res.status(409).json({error:'La cita ha cambiado. Consulta de nuevo.'});
     const updated = await dbGet('SELECT * FROM appointments WHERE id = ?', [req.params.id]);
     if (targetStatus === 'Cancelada' && updated?.clientEmail) sendEmail({ to: updated.clientEmail, subject: 'Tu cita ' + updated.locator + ' ha sido cancelada - BJ Beauty', templateName: 'booking-cancelled.html', vars: { clientName: updated.clientName, locator: updated.locator, date: updated.date, time: updated.time } });
     res.json({ success: true, action: targetStatus, appointment: serializeAppointment(updated) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
-app.post('/api/integrations/n8n/appointments/:id/confirm', n8nApiGuard, requireN8nPhone, (req, res) => n8nSetStatus(req, res, 'Confirmada'));
+app.post('/api/integrations/n8n/appointments/:id/confirm', n8nApiGuard, requireN8nPhone, (req, res) => res.status(403).json({error:'Solo la gerente puede confirmar una cita desde Staff'}));
 app.post('/api/integrations/n8n/appointments/:id/cancel', n8nApiGuard, requireN8nPhone, (req, res) => n8nSetStatus(req, res, 'Cancelada'));
 app.post('/api/integrations/n8n/appointments/:id/complete', n8nApiGuard, requireN8nPhone, (req, res) => n8nSetStatus(req, res, 'Completada'));
 
@@ -1149,6 +1176,8 @@ const isDateStr = (value) => {
   const parsed = new Date(date + 'T00:00:00.000Z');
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 };
+
+const requiresApproval = service => service.approvalRequired == null ? String(service.category || '') === 'diseno_personalizado' : Number(service.approvalRequired) === 1;
 
 const loadServices = async (ids) => {
   const unique = [...new Set((ids || []).map(String))];
@@ -1236,7 +1265,7 @@ const computeSlots = async ({ date, duration, specialistId, staff = false }) => 
 
 app.get('/api/integrations/n8n/catalog', n8nApiGuard, async (req, res) => {
   try {
-    const services = (await dbAll('SELECT * FROM services WHERE active = 1 ORDER BY sortOrder ASC, name ASC')).map(s => ({ id: s.id, name: s.name, category: s.category || '', description: s.description || s.shortDescription || '', shortDescription: s.shortDescription || s.description || '', duration: s.duration == null ? null : Number(s.duration), durationMinutes: s.duration == null ? 0 : Number(s.duration), price: s.price == null ? null : Number(s.price) }));
+    const services = (await dbAll('SELECT * FROM services WHERE active = 1 ORDER BY sortOrder ASC, name ASC')).map(s => ({ id: s.id, name: s.name, category: s.category || '', description: s.description || s.shortDescription || '', shortDescription: s.shortDescription || s.description || '', duration: s.duration == null ? null : Number(s.duration), durationMinutes: s.duration == null ? 0 : Number(s.duration), price: s.price == null ? null : Number(s.price), approvalRequired: s.approvalRequired, requiresApproval: requiresApproval(s) }));
     const specialists = (await dbAll('SELECT id, name, role FROM specialists WHERE active = 1')).filter(s => s.id !== 'any').map(s => ({ id: s.id, name: s.name, role: s.role || '' }));
     const cfg = await dbGet("SELECT name, phone, whatsapp, address, hours, workingHours FROM salón_config WHERE id = 'main'");
     res.json({ success: true, salon: cfg ? { name: cfg.name, phone: cfg.phone, whatsapp: cfg.whatsapp, address: cfg.address, hours: cfg.hours, workingHours: parseJson(cfg.workingHours, []) } : null, currency: 'EUR', services, specialists });
@@ -1251,7 +1280,7 @@ const publicTimes = async (date, serviceId) => {
   const svc = await loadServices([serviceId]);
   if (svc.error) return {error: 'Servicio no disponible para reserva web. Contacta con el salón.'};
   const slots = await computeSlots({date, duration: svc.totalDuration});
-  return {times: slots.map(slot => slot.time), name: svc.services[0].name};
+  return {times: slots.map(slot => slot.time), name: svc.services[0].name, requiresApproval: svc.services.some(requiresApproval)};
 };
 
 app.get('/api/public/availability', async (req, res) => {
@@ -1259,7 +1288,7 @@ app.get('/api/public/availability', async (req, res) => {
   try {
     const data = await publicTimes(req.query.date, req.query.serviceId);
     if (data.error) return res.status(400).json(data);
-    res.json({success: true, times: data.times});
+    res.json({success: true, times: data.times, requiresApproval: data.requiresApproval});
   } catch {
     res.status(500).json({error: 'No se ha podido consultar la agenda.'});
   }
@@ -1283,19 +1312,42 @@ app.get('/api/integrations/n8n/availability', n8nApiGuard, async (req, res) => {
 let n8nBookingQueue = Promise.resolve();
 const withBookingLock = (fn) => { const run = n8nBookingQueue.then(fn, fn); n8nBookingQueue = run.catch(() => {}); return run; };
 
-app.post('/api/integrations/n8n/appointments', n8nApiGuard, async (req, res) => {
-  try {
-    const out = await withBookingLock(async () => {
-      const b = req.body || {};
-      const clientName = String(b.clientName || '').trim().slice(0, 100);
+const notifyBookingManager = async (appt, status) => {
+  const field = status === 'Confirmada' ? 'noticeConfirmed' : 'noticePending';
+  const existing = await dbGet('SELECT ' + field + ' AS notice FROM appointments WHERE id=?', [appt.id]);
+  if (existing?.notice) return existing.notice;
+  let cfg = {};
+  try { cfg = JSON.parse(fs.readFileSync(path.join(path.dirname(dbPath), 'booking-notifications.json'), 'utf8')); } catch {}
+  const url = process.env.BJ_BOOKING_WEBHOOK_URL || cfg.url;
+  let key = '';
+  try { key = process.env.BJ_BOOKING_WEBHOOK_KEY_FILE ? fs.readFileSync(process.env.BJ_BOOKING_WEBHOOK_KEY_FILE,'utf8').trim() : String(cfg.key || '').trim(); } catch {}
+  let result = 'Sin configurar';
+  if (url && key) {
+    const claim = await dbRun('UPDATE appointments SET ' + field + '=? WHERE id=? AND ' + field + ' IS NULL', ['Enviando', appt.id]);
+    if (!claim.changes) return (await dbGet('SELECT ' + field + ' AS notice FROM appointments WHERE id=?',[appt.id]))?.notice;
+    try {
+      const text = (status === 'Confirmada' ? 'Cita confirmada' : 'Cita pendiente de confirmación') + ' · BJ Beauty\n' + appt.locator + ' · ' + appt.date + ' ' + appt.time + '\n' + appt.clientName + '\nConsulta los detalles en Staff.';
+      const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-BJ-Booking-Key':key},body:JSON.stringify({text}),signal:AbortSignal.timeout(10000),redirect:'error'});
+      const body = await r.json().catch(()=>({}));
+      result = r.ok && (body.key?.id || body.id || body.message?.key?.id) ? 'Aceptado por WhatsApp' : 'Envio sin confirmar';
+    } catch { result = 'Envio sin confirmar'; }
+  }
+  await dbRun('UPDATE appointments SET ' + field + '=? WHERE id=?',[result,appt.id]);
+  return result;
+};
+
+const createBooking = async (b, source) => withBookingLock(async () => {
+      const clientName = String(b.clientName || '').trim().slice(0, 120);
       const phone = normalizePhone(b.clientPhone);
-      const clientEmail = String(b.clientEmail || '').trim().slice(0, 150);
+      const clientEmail = String(b.clientEmail || '').trim().slice(0, 254);
       const date = String(b.date || ''); const time = String(b.time || '');
       if (!clientName) return { status: 400, body: { error: 'Falta el nombre de la clienta' } };
+      if (source === 'web' && b.privacyAccepted !== true) return {status:400,body:{error:'Es necesario aceptar la política de privacidad.'}};
       if (phone.length < 9 || phone.length > 15) return { status: 400, body: { error: 'Telefono no valido' } };
       if (!isDateStr(date) || toMinutes(time) === null) return { status: 400, body: { error: 'Fecha u hora no validas' } };
       const svc = await loadServices(Array.isArray(b.serviceIds) ? b.serviceIds : []);
       if (svc.error) return { status: 400, body: { error: svc.error } };
+      if (source === 'web' && (svc.services.length !== 1 || svc.services[0].name !== b.serviceType)) return {status:409,body:{error:'El servicio ha cambiado. Vuelve a elegirlo.'}};
       const now = madridNow();
       if (date < now.date) return { status: 400, body: { error: 'La fecha ya ha pasado' } };
       if ((Date.parse(date + 'T12:00:00Z') - Date.parse(now.date + 'T12:00:00Z')) / 86400000 > MAX_DAYS_AHEAD) return { status: 400, body: { error: 'Fecha demasiado lejana' } };
@@ -1322,13 +1374,18 @@ app.post('/api/integrations/n8n/appointments', n8nApiGuard, async (req, res) => 
       if (!locator) return { status: 500, body: { error: 'No se pudo generar el localizador' } };
       const id = 'appt_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
       const ts = new Date().toISOString();
-      const notes = String(b.notes || '').trim().slice(0, 500);
-      await dbRun('INSERT INTO appointments (id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, status, notes, createdAt, updatedAt, lastActionSource, lastActionAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [id, locator, JSON.stringify(svc.services.map(x => x.id)), '[]', specialistId, date, toHHMM(toMinutes(time)), svc.totalPrice, svc.totalDuration, clientName, phone, clientEmail, 'Confirmada', notes, ts, ts, 'n8n', ts]);
+      const notes = String(b.notes || '').trim().slice(0, source === 'web' ? 1000 : 500);
+      const status = svc.services.some(requiresApproval) ? 'Pendiente' : 'Confirmada';
+      await dbRun('INSERT INTO appointments (id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration, clientName, clientPhone, clientEmail, status, notes, createdAt, updatedAt, lastActionSource, lastActionAt, privacyAcceptedAt, privacyPolicyVersion) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id, locator, JSON.stringify(svc.services.map(x => x.id)), '[]', specialistId, date, toHHMM(toMinutes(time)), svc.totalPrice, svc.totalDuration, clientName, phone, clientEmail, status, notes, ts, ts, source, ts, source === 'web' ? ts : null, source === 'web' ? String(b.privacyPolicyVersion || '2026-11-27').slice(0,40) : null]);
       const created = await dbGet('SELECT * FROM appointments WHERE id = ?', [id]);
-      if (clientEmail) sendEmail({ to: clientEmail, subject: 'Tu cita esta confirmada - PIN ' + locator + ' - BJ Beauty', templateName: 'booking-confirmed.html', vars: { clientName, locator, date, time: created.time, totalPrice: svc.totalPrice } });
-      return { status: 201, body: { success: true, appointment: serializeAppointment(created) } };
-    });
+      const managerNotification = await notifyBookingManager(created,status);
+      if (status === 'Confirmada' && clientEmail) sendEmail({ to: clientEmail, subject: 'Tu cita esta confirmada - PIN ' + locator + ' - BJ Beauty', templateName: 'booking-confirmed.html', vars: { clientName, locator, date, time: created.time, totalPrice: svc.totalPrice } });
+      return { status: 201, body: { success: true, appointment: serializeAppointment(created), managerNotification } };
+});
+app.post('/api/integrations/n8n/appointments', n8nApiGuard, async (req, res) => {
+  try {
+    const out = await createBooking(req.body || {}, 'n8n');
     res.status(out.status).json(out.body);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1450,11 +1507,12 @@ app.get('/api/services', async (req, res) => {
 
 app.post('/api/services', requireStaff, async (req, res) => {
   try {
-    const { id, name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource } = req.body;
+    const { id, name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource, approvalRequired } = req.body;
+    if (approvalRequired !== undefined && approvalRequired !== null && ![true, false, 0, 1].includes(approvalRequired)) return res.status(400).json({error: 'Confirmación del servicio no válida.'});
     const now = new Date().toISOString();
     await dbRun(
-      'INSERT INTO services (id, name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource, updatedAt, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
-      [id, name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '@bjbeauty.nails', now]
+      'INSERT INTO services (id, name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource, updatedAt, approvalRequired, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+      [id, name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '@bjbeauty.nails', now, approvalRequired == null ? null : Number(approvalRequired)]
     );
 
     res.json({ success: true, id });
@@ -1465,10 +1523,11 @@ app.post('/api/services', requireStaff, async (req, res) => {
 
 app.put('/api/services/:id', requireStaff, async (req, res) => {
   try {
-    const { name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource } = req.body;
+    const { name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource, approvalRequired } = req.body;
+    if (approvalRequired !== undefined && approvalRequired !== null && ![true, false, 0, 1].includes(approvalRequired)) return res.status(400).json({error: 'Confirmación del servicio no válida.'});
     await dbRun(
-      'UPDATE services SET name = ?, duration = ?, price = ?, description = ?, shortDescription = ?, longDescription = ?, category = ?, icon = ?, featured = ?, sortOrder = ?, instagramSource = ?, updatedAt = ? WHERE id = ?',
-      [name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '', new Date().toISOString(), req.params.id]
+      'UPDATE services SET name = ?, duration = ?, price = ?, description = ?, shortDescription = ?, longDescription = ?, category = ?, icon = ?, featured = ?, sortOrder = ?, instagramSource = ?, updatedAt = ?, approvalRequired = CASE WHEN ? THEN ? ELSE approvalRequired END WHERE id = ?',
+      [name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '', new Date().toISOString(), approvalRequired !== undefined ? 1 : 0, approvalRequired == null ? null : Number(approvalRequired), req.params.id]
     );
 
     res.json({ success: true });
@@ -1798,11 +1857,16 @@ app.post('/api/booking-request', bookingRequestRateLimit, async (req, res) => {
       return res.status(400).json({ error: 'Revisa el servicio, la fecha, la hora y las notas (máximo 1.000 caracteres).' });
     }
 
-    const availability = await publicTimes(preferredDate, body.serviceId);
-    if (availability.error) return res.status(400).json(availability);
-    if (availability.name !== serviceType || !availability.times.includes(preferredTime)) {
-      return res.status(409).json({error: 'El servicio o la hora han cambiado. Vuelve a elegir fecha y hora.'});
+    if (body.serviceId && preferredDate && preferredTime) {
+      const out = await createBooking({
+        clientName,clientPhone,clientEmail,serviceType,serviceIds:[String(body.serviceId)],
+        date:preferredDate,time:preferredTime,notes,privacyAccepted:true,privacyPolicyVersion:body.privacyPolicyVersion
+      },'web');
+      if (!out.body.success) return res.status(out.status).json({success:false,error:out.body.error});
+      const a = out.body.appointment;
+      return res.status(out.status).json({success:true,id:a.id,status:a.status,locator:a.locator});
     }
+    // Conserva el formulario histórico sin selección de hueco. No ocupa agenda.
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const privacyPolicyVersion = String(body.privacyPolicyVersion || '2026-11-27').slice(0, 40);
