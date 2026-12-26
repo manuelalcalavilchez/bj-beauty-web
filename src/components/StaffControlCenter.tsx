@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, Settings2, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Appointment } from '../types';
-import { apiService } from '../data/api';
+import { apiService, warnAppointmentNotifications } from '../data/api';
 
 type StaffTask = { id: string; title: string; details?: string; dueDate?: string; status: 'Pendiente' | 'En curso' | 'Completada'; createdAt?: string };
 type WorkingHour = { day: string; open: string; close: string; breakStart?: string; breakEnd?: string; enabled: boolean };
@@ -78,7 +78,10 @@ export const StaffControlCenter: React.FC<Props> = ({ appointments, setAppointme
     .sort((a, b) => a.time.localeCompare(b.time));
   const setAppointmentStatus = async (id: string, status: 'Completada' | 'Confirmada') => {
     const result = await apiService.updateAppointment(id, { status });
-    if (result?.success) setAppointments(prev => prev.map(item => item.id === id ? { ...item, status } : item));
+    if (result?.success) {
+      setAppointments(prev => prev.map(item => item.id === id ? { ...item, status } : item));
+      warnAppointmentNotifications(result);
+    }
     else window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
   };
   const toggleAppointmentCompleted = (id: string, completed: boolean) => setAppointmentStatus(id, completed ? 'Completada' : 'Confirmada');
