@@ -23,6 +23,7 @@ let dbPath;
 let db;
 let server;
 let mockWebhook;
+let demoMigration;
 const managerNotices=[];
 const serverOutput = [];
 
@@ -67,8 +68,12 @@ before(async () => {
   await dbRun(setupDb,
     `INSERT INTO "${legacyName}" (id, calendarPublic, workingHours, blockedSlots, vacations)
      VALUES (?, ?, ?, ?, ?)`,
-    ['main', 1, workingHours, JSON.stringify([`${bookingDate} 09:30-10:00`]), '[]']
+    ['main', 1, JSON.stringify(days.map(day=>({day,open:'09:00',close:'10:30',enabled:day!=='domingo'}))), JSON.stringify([`${bookingDate} 09:30-10:00`]), '[]']
   );
+  await dbRun(setupDb, 'CREATE TABLE services (id TEXT PRIMARY KEY,name TEXT,duration INTEGER,price REAL,description TEXT,active INTEGER,approvalRequired INTEGER)');
+  for (const [id,name,duration,price] of [['diseno-laminado-cejas','Diseño y laminado de cejas',1,10],['manicura','Manicura',2,20],['pedicura','Pedicura',3,30]]) {
+    await dbRun(setupDb,'INSERT INTO services (id,name,duration,price,description,active,approvalRequired) VALUES (?,?,?,?,?,1,NULL)',[id,name,duration,price,'Prueba sintética']);
+  }
   await dbClose(setupDb);
 
   server = spawn(process.execPath, [path.join(process.cwd(), 'server.js')], {
@@ -104,6 +109,11 @@ before(async () => {
 
   db = new sqlite3.Database(dbPath);
   const salonName = 'sal' + String.fromCharCode(0x00f3) + 'n_config';
+  demoMigration = {
+    prices: await new Promise((resolve,reject)=>db.all('SELECT id,duration,price,approvalRequired FROM services ORDER BY id',(error,rows)=>error?reject(error):resolve(rows))),
+    hours:JSON.parse((await dbGet(db,`SELECT workingHours FROM "${salonName}" WHERE id='main'`)).workingHours)
+  };
+  await dbRun(db,"UPDATE services SET category=CASE id WHEN 'manicura' THEN 'manicura' WHEN 'pedicura' THEN 'pedicura' ELSE 'cejas' END");
   await dbRun(db, "UPDATE services SET duration = 30, price = 20 WHERE id = 'manicura'");
   await dbRun(db, "UPDATE services SET duration = 30, price = 25 WHERE id = 'pedicura'");
   await dbRun(db, `UPDATE "${salonName}" SET calendarPublic = 1, workingHours = ?, blockedSlots = ?, vacations = ? WHERE id = 'main'`,
@@ -140,6 +150,14 @@ test('migra el nombre antiguo de salón sin perder su configuración', async () 
   const config = await dbGet(db, `SELECT calendarPublic, workingHours FROM "${correctName}" WHERE id = 'main'`);
   assert.equal(config.calendarPublic, 1);
   assert.equal(JSON.parse(config.workingHours).length, 7);
+});
+
+test('migra exactamente el catálogo demo y conserva los días deshabilitados y la aprobación', async () => {
+  assert.deepEqual(demoMigration.prices.map(({duration,price,approvalRequired})=>({duration,price,approvalRequired})),
+    Array(3).fill({duration:60,price:20,approvalRequired:null}));
+  assert.equal(demoMigration.hours.find(h=>h.day==='domingo').enabled,false);
+  assert.equal(demoMigration.hours.filter(h=>h.enabled).length,6);
+  assert.ok(demoMigration.hours.filter(h=>h.enabled).every(h=>h.open==='09:00' && h.breakStart==='13:00' && h.breakEnd==='17:00' && h.close==='20:00'));
 });
 
 test('protege la API y devuelve el catálogo con la clave correcta', async () => {
