@@ -977,7 +977,7 @@ app.put('/api/appointments/:id', requireStaff, async (req, res) => {
           templateName: confirmation ? 'booking-confirmed.html' : 'booking-cancelled.html',
           vars:{clientName:current.clientName,locator:current.locator,date:current.date,time:current.time,totalPrice:current.totalPrice}
         });
-        notification = sent.success ? 'Enviado' : 'No enviado';
+        notification = sent.success ? 'enviado' : 'no enviado';
       }
       if (confirmation) managerNotification = await notifyBookingManager(current,'Confirmada');
       return { success: true, notification, managerNotification };
