@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -28,3 +30,21 @@ jobs:
         run: npm test
       - name: Build frontend
         run: npm run build
+
+      - name: Build deployment image
+        run: docker build --tag bj-beauty-ci .
+      - name: Smoke deployment image (no network, synthetic database)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cid=$(docker run --detach --network none -e HOST=127.0.0.1 bj-beauty-ci)
+          trap 'docker rm --force --volumes "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$cid" node -e 'fetch("http://127.0.0.1:38275/api/health").then(async r=>{if(!r.ok||(await r.json()).status!=="OK")process.exit(1)}).catch(()=>process.exit(1))'; then
+              docker exec "$cid" node -e 'const fs=require("fs");if(process.getuid()!==1000 || process.env.DB_PATH!=="/data/bjbeauty.sqlite" || (fs.statSync(process.env.DB_PATH).mode&511)!==384)process.exit(1);fetch("http://127.0.0.1:38275/api/services").then(r=>r.json()).then(s=>{if(s.length!==3||s.some(x=>x.duration!==60||x.price!==20))process.exit(1)}).catch(()=>process.exit(1))'
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs "$cid" --tail 40
+          exit 1
