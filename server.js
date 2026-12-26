@@ -710,11 +710,11 @@ const initDatabase = async () => {
     }
 
     // Solo sustituir el catálogo de prueba completo, nunca ajustes posteriores de Staff.
-    const demo = await dbGet(`SELECT COUNT(*) AS matches FROM services WHERE active=1 AND (
+    const demo = await dbGet(`SELECT COUNT(*) AS matches, (SELECT COUNT(*) FROM services WHERE active=1) AS activeCount FROM services WHERE active=1 AND (
       (id='diseno-laminado-cejas' AND duration=1 AND price=10) OR
       (id='manicura' AND duration=2 AND price=20) OR
       (id='pedicura' AND duration=3 AND price=30))`);
-    if (demo.matches === 3) {
+    if (demo.matches === 3 && demo.activeCount === 3) {
       const current = await dbGet("SELECT workingHours FROM salón_config WHERE id='main'");
       const days = JSON.parse(current?.workingHours || '[]');
       if (Array.isArray(days) && days.length) {
@@ -1327,7 +1327,7 @@ const notifyBookingManager = async (appt, status) => {
     const claim = await dbRun('UPDATE appointments SET ' + field + '=? WHERE id=? AND ' + field + ' IS NULL', ['Enviando', appt.id]);
     if (!claim.changes) return (await dbGet('SELECT ' + field + ' AS notice FROM appointments WHERE id=?',[appt.id]))?.notice;
     try {
-      const text = (status === 'Confirmada' ? 'Cita confirmada' : 'Cita pendiente de confirmación') + ' · BJ Beauty\n' + appt.locator + ' · ' + appt.date + ' ' + appt.time + '\n' + appt.clientName + '\nConsulta los detalles en Staff.';
+      const text = (status === 'Confirmada' ? 'Cita confirmada' : 'Solicitud pendiente de aprobación') + ' · BJ Beauty\n' + 'Localizador: ' + appt.locator + '\nFecha y hora: ' + appt.date + ' · ' + appt.time + '\nCliente: ' + appt.clientName + '\nConsulta los detalles en Staff.';
       const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-BJ-Booking-Key':key},body:JSON.stringify({text}),signal:AbortSignal.timeout(10000),redirect:'error'});
       const body = await r.json().catch(()=>({}));
       result = r.ok && (body.key?.id || body.id || body.message?.key?.id) ? 'Aceptado por WhatsApp' : 'Envio sin confirmar';
