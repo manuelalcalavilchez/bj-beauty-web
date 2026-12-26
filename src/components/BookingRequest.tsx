@@ -26,6 +26,8 @@ const todayISO = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madr
 
 export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, initialServiceId, whatsappDigits }) => {
   const [step, setStep] = useState<'form' | 'success'>('form');
+  const [bookingResult, setBookingResult] = useState<{status?: string; locator?: string}>({});
+  const [approval, setApproval] = useState<boolean | null>(null);
   const [services, setServices] = useState<PublicService[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -82,6 +84,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
           return;
         }
         setTimes(data.times);
+        setApproval(typeof data.requiresApproval === 'boolean' ? data.requiresApproval : null);
         setSlotMessage(data.times.length ? '' : 'Sin horas libres. Elige otro día.');
       }).catch(() => {
         if (!controller.signal.aborted) setSlotMessage('No se pudo consultar la agenda. Prueba otra fecha o contacta con el salón.');
@@ -95,6 +98,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
     const { name, value } = e.target;
     if (name === 'preferredDate' || name === 'serviceType') {
       setTimes([]);
+      setApproval(null);
       setSlotMessage('');
       setFormData(prev => ({ ...prev, [name]: value, preferredTime: '' }));
     } else setFormData((prev) => ({ ...prev, [name]: value }));
@@ -138,6 +142,8 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
       });
 
       if (response.ok) {
+        const result = await response.json();
+        setBookingResult({status:result.status,locator:result.locator});
         setTimes([]);
         setSlotMessage('');
         setStep('success');
@@ -177,10 +183,11 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
           </div>
           <div>
             <h1 className="font-serif text-[28px] font-bold leading-tight text-[#2B0F1E]">
-              ¡Solicitud enviada!
+              {bookingResult.status === 'Confirmada' ? '¡Cita confirmada!' : '¡Solicitud enviada!'}
             </h1>
             <p className="mt-2 text-[14px] leading-relaxed text-[#5D4A57]">
-              Hemos recibido tu solicitud. Te contactaremos para confirmar día y hora.
+              {bookingResult.status === 'Confirmada' ? 'Tu cita ha quedado confirmada.' : 'Hemos recibido tu solicitud. El salón debe confirmarla.'}
+              {bookingResult.locator && <span className="block mt-2 font-bold">Localizador: {bookingResult.locator}</span>}
             </p>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -224,7 +231,7 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
             Reserva tu experiencia
           </h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-[#5D4A57]">
-            Cuéntanos qué deseas y te confirmamos por teléfono o WhatsApp. Sin pagos online.
+            Elige servicio y hora. Los servicios especiales requieren confirmación del salón. Sin pagos online.
           </p>
         </div>
 
@@ -427,12 +434,12 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
             ) : (
               <Send className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>{loading ? 'Enviando…' : 'Enviar solicitud'}</span>
+            <span>{loading ? 'Enviando…' : approval === false ? 'Confirmar cita' : 'Enviar solicitud'}</span>
           </button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#6B5865]">
             <Calendar className="h-3.5 w-3.5 text-[#B8923A]" aria-hidden="true" />
-            Te confirmamos día y hora personalmente.
+            {approval === false ? 'La cita se confirma automáticamente si el hueco sigue libre.' : 'El salón confirmará los servicios que lo requieran.'}
           </p>
         </form>
       </div>
