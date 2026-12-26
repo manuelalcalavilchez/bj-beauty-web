@@ -22,8 +22,9 @@ app.use(bodyParser.json({ limit: '50mb' }));
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
 // SQLite persistente: el directorio se crea antes de abrir la base de datos.
+process.umask(0o077); // Nuevos archivos operativos privados, sin cambiar permisos de archivos existentes.
 const dbPath = process.env.DB_PATH || path.join(__dirname, 'data', 'bjbeauty.db');
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
 const db = new sqlite3.Database(dbPath, (err) => { if (err) console.error('Database error:', err); else console.log('SQLite conectado:', dbPath); });
 const dbRun = (sql, params = []) => new Promise((resolve, reject) => { db.run(sql, params, function (err) { if (err) reject(err); else resolve(this); }); });
 const dbGet = (sql, params = []) => new Promise((resolve, reject) => { db.get(sql, params, (err, row) => { if (err) reject(err); else resolve(row); }); });
@@ -1951,8 +1952,13 @@ app.delete('/api/booking-requests/:id', requireStaff, async (req, res) => {
 });
 
 // SALUD
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+app.get('/api/health', async (req, res) => {
+  try {
+    await dbGet('SELECT 1 AS ready');
+    res.json({ status: 'OK', timestamp: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ status: 'UNAVAILABLE' });
+  }
 });
 
 // Frontend de produccin: mismo origen que la API, compatible con Cloudflare/EasyPanel.
