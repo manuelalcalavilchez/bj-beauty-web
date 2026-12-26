@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Calendar, Users, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
-import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT } from '../data/api';
+import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT, warnAppointmentNotifications } from '../data/api';
 import { BJLogo } from './BJLogo';
 import { StaffControlCenter } from './StaffControlCenter';
 import { GrowthPanel } from './GrowthPanel';
@@ -485,6 +485,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const result = await apiService.updateAppointment(id, { status });
     if (result?.success) {
       setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+      warnAppointmentNotifications(result);
     } else {
       window.alert(result?.error || 'No se pudo actualizar el estado de la cita.');
     }
