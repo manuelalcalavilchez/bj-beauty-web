@@ -722,7 +722,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* OFERTAS, BONOS REGALO Y CAMPAÑAS */}
-        {activeTab === 'growth' && <GrowthPanel />}
+        {activeTab === 'growth' && (
+          <>
+            <section className="mb-5 p-4 sm:p-5 rounded-2xl bg-white border border-neutral-200">
+              <h2 className="font-display text-xl font-bold text-[#2B0F1E]">Autopilot común · BJ Beauty</h2>
+              <p className="mt-2 text-sm text-[#2B0F1E]/70">Acceso privado e independiente al estudio de contenidos. Puedes preparar borradores sin conectar Instagram ni publicar automáticamente.</p>
+              <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#2B0F1E] px-4 py-2 text-sm font-bold text-[#FDEEF3]" href="https://autopilot.tecnologiaalcala.com/staff/bj" target="_blank" rel="noopener noreferrer">Abrir Autopilot común</a>
+            </section>
+            <GrowthPanel />
+          </>
+        )}
 
         {/* CENTRO DE CONTROL DE CABINA */}
         {activeTab === 'cabina' && (
