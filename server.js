@@ -78,10 +78,26 @@ const renderTemplate = (templateName, vars = {}) => {
 };
 
 // Enva un email; nunca lanza (se registra el error y se sigue)
+const BOOKING_CONTACT_TEMPLATES = new Set(['booking-confirmed.html', 'booking-confirmation.html', 'booking-cancelled.html']);
+const bookingContactText = async () => {
+  try {
+    const config = await dbGet("SELECT phone FROM salón_config WHERE id = ?", ['main']);
+    const phone = String(config?.phone ?? '').trim();
+    const digits = phone.replace(/\D/g, '');
+    if (/^\+?[\d ()-]+$/.test(phone) && digits.length >= 9 && digits.length <= 15) {
+      return 'contáctanos al ' + phone + ' o responde a este correo';
+    }
+  } catch {
+    // A mail can still be sent if the public contact is temporarily unavailable.
+  }
+  return 'responde a este correo';
+};
+
 const sendEmail = async ({ to, subject, templateName, vars }) => {
   if (!to) return { success: false, error: 'Sin destinatario' };
   try {
-    const html = renderTemplate(templateName, vars);
+    const templateVars = BOOKING_CONTACT_TEMPLATES.has(templateName) ? { ...vars, salonContact: await bookingContactText() } : vars;
+    const html = renderTemplate(templateName, templateVars);
     if (!transporter) {
       console.log(`x [DEV - sin SMTP] Para: ${to} | Asunto: ${subject}`);
       return { success: false, dev: true };
