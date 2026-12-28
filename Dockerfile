@@ -11,7 +11,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package*.json ./
-COPY --from=build /app/server.js ./server.js
+COPY --from=build /app/server.js /app/website.js ./
 COPY --from=build /app/templates ./templates
 COPY --from=build /app/public ./public
 COPY --from=build /app/scripts ./scripts
@@ -19,6 +19,7 @@ RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 RUN npm ci --legacy-peer-deps --omit=dev
 ENV NODE_ENV=production
 ENV PORT=38275
+# Compatibilidad con los volúmenes desplegados. Las altas nuevas definen DB_PATH en EasyPanel.
 ENV DB_PATH=/data/bjbeauty.sqlite
 VOLUME ["/data"]
 USER node

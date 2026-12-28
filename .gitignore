@@ -7,7 +7,7 @@ coverage/
 .env*
 !.env.example
 /data/
-bjbeauty-nails-ar/
+*-nails-ar/
 _tmp_nail_ar/
 .local-design-backup-20260926-140840/
 voicebox-main.zip

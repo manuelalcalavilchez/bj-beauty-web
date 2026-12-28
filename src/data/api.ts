@@ -3,20 +3,20 @@ const API_BASE = '/api';
 
 // ==================== SESIÓN STAFF ====================
 // El token lo emite el servidor tras validar el PIN (POST /api/staff/login).
-const STAFF_TOKEN_KEY = 'bjbeauty_staff_token';
-export const STAFF_UNAUTHORIZED_EVENT = 'bjbeauty:staff-unauthorized';
-export const CONFIG_UPDATED_EVENT = 'bjbeauty:config-updated';
-export const SERVICES_UPDATED_EVENT = 'bjbeauty:services-updated';
-export const CONTENT_UPDATED_EVENT = 'bjbeauty:content-updated';
+const STAFF_TOKEN_KEY = 'bettynails_staff_token';
+export const STAFF_UNAUTHORIZED_EVENT = 'bettynails:staff-unauthorized';
+export const CONFIG_UPDATED_EVENT = 'bettynails:config-updated';
+export const SERVICES_UPDATED_EVENT = 'bettynails:services-updated';
+export const CONTENT_UPDATED_EVENT = 'bettynails:content-updated';
 
-export const normalizeWhatsAppDigits = (raw?: string, fallback = '34614118598'): string => {
-  const digits = String(raw || '').replace(/\D/g, '');
-  if (!digits) return fallback;
+export const normalizeWhatsAppDigits = (raw?: string, fallback = ''): string => {
+  const digits = String(raw || '').replace(/\D/g, '').replace(/^00/, '');
+  if (!/^\d{9,15}$/.test(digits)) return fallback;
   if (digits.length === 9 && /^[6789]/.test(digits)) return `34${digits}`;
   return digits;
 };
 
-export const formatPhoneDisplay = (raw?: string, fallback = '614 118 598'): string => {
+export const formatPhoneDisplay = (raw?: string, fallback = ''): string => {
   const digits = String(raw || '').replace(/\D/g, '');
   if (!digits) return fallback;
   const local = digits.startsWith('34') && digits.length === 11 ? digits.slice(2) : digits;
@@ -348,7 +348,7 @@ export const apiService = {
     if (!force && configInflight) return configInflight;
     configInflight = (async () => {
       try {
-        const res = await apiFetch(`${API_BASE}/config`);
+        const res = await apiFetch(`${API_BASE}/config`, { cache: 'no-cache' });
         const data = await res.json();
         configCache = { at: Date.now(), data };
         return data;

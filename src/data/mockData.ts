@@ -33,7 +33,7 @@ export const SERVICES: ServiceItem[] = [
 export const ADDONS: AddonItem[] = [];
 
 export const SPECIALISTS: Specialist[] = [
-  { id: 'any', name: 'Cualquiera Disponible', role: 'Equipo BJ Beauty', avatar: '✨' }
+  { id: 'any', name: 'Cualquiera Disponible', role: 'Equipo Bettynails', avatar: '✨' }
 ];
 
 export const LOOKBOOK_ITEMS: any[] = [];

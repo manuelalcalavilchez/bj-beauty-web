@@ -4,19 +4,21 @@
 
 | GitHub | Servidor privado |
 |---|---|
-| `src/`, `server.js`, `public/`, `templates/` | Datos SQLite de clientes, citas, galería, configuración y CRM |
+| `src/`, `server.js`, `website.js`, `public/`, `templates/` | Datos SQLite de clientes, citas, galería, configuración y CRM |
 | `package.json`, `package-lock.json`, Dockerfile, Vite, TypeScript | PIN Staff, clave de sesión, SMTP, claves n8n y feed |
 | Migraciones de arranque, pruebas, ejemplos y herramientas de backup | Webhook de avisos y clave privada, backups y copias de imagen |
 | Historial de commits y rama revisada | Dominio, proxy y montaje persistente configurados en EasyPanel |
 
 La imagen y el código se reconstruyen desde GitHub, pero **los datos y secretos no se reconstruyen desde GitHub**: se mantienen y restauran desde el almacenamiento privado del salón. No copiar datos reales a un ensayo salvo autorización expresa. Los workflows externos de n8n son una dependencia independiente; esta app no los crea ni los activa.
 
+En una actualización de la misma instalación, conserva el `DB_PATH` existente y haz una copia verificada antes de arrancar la nueva versión. El arranque actualiza los textos públicos de la marca y retira el contacto anterior, sin cambiar teléfonos de reservas, clientes o facturas. Sin `DB_PATH` explícito se respeta el archivo histórico del volumen antes de crear una base.
+
 ## 2. Servicio nuevo, sin datos anteriores
 
 1. Crear una aplicación de EasyPanel con fuente GitHub `manuelalcalavilchez/bj-beauty-web`, ruta `/`, rama aprobada (habitualmente `main`) y **autodeploy desactivado** hasta que haya una política de release acordada.
 2. Build Dockerfile `Dockerfile`. Verificar que la revisión construida coincide con el SHA aprobado.
 3. Definir entorno a partir de `.env.easypanel.example`, completando sólo en EasyPanel las claves necesarias. No pasar secretos al frontend, Git, argumentos de build ni logs.
-4. Crear un volumen persistente independiente para la app, montado en **`/data`**, UID/GID 1000, directorio 0700. `DB_PATH=/data/bjbeauty.sqlite`. Dockerfile declara `VOLUME /data`, pero un volumen anónimo no sustituye un volumen gestionado y persistente entre despliegues.
+4. Crear un volumen persistente independiente para la app, montado en **`/data`**, UID/GID 1000, directorio 0700. `DB_PATH=/data/bettynails.sqlite`. Dockerfile declara `VOLUME /data`, pero un volumen anónimo no sustituye un volumen gestionado y persistente entre despliegues.
 5. Una réplica, estrategia stop-first (zeroDowntime=false). SQLite y el bloqueo de reservas viven en un único proceso; dos réplicas escritoras sobre la misma base no son seguras.
 6. Puerto interno 38275, protocolo HTTP; no publicar un puerto de host. Configurar el dominio/SSL/middlewares existentes sólo tras probar el servicio. No cambiar la configuración de Cloudflare para solucionar el despliegue.
 7. Deploy y verificar por consola del contenedor: UID 1000, versión Node 22, `DB_PATH`, permisos, `/api/health`. La app inicializa su esquema y crea tres servicios de ejemplo de 60 min y 20 € en una base realmente nueva. Verificar los datos del salón desde Staff; nunca asumir datos de contacto o tarifas definitivas.

@@ -5,196 +5,55 @@ export interface IconProps {
   className?: string;
 }
 
-export const IconCrown: React.FC<IconProps> = ({ className = '' }) => (
-  <svg viewBox="0 0 100 54" fill="currentColor" className={className} aria-hidden="true">
-    <path d="M8 44 L14 14 L34 30 L50 6 L66 30 L86 14 L92 44 Z" />
-    <circle cx="14" cy="12" r="4" />
-    <circle cx="50" cy="4" r="4" />
-    <circle cx="86" cy="12" r="4" />
+// Trazos de la colección Bettynails. Se conservan las claves de los servicios guardados.
+export const IconBloom = ({ className }: IconProps) => (
+  <svg viewBox="0 0 48 48" className={className} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
+    {Array.from({ length: 8 }, (_, i) =>
+      <path key={i} transform={`rotate(${i * 45} 24 24)`} d="M24 24C10 8 24-4 28 7Q31 15 24 24Z" />
+    )}
   </svg>
 );
 
-export const IconTiara: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 64 40"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M8 32c14-4 34-4 48 0" />
-    <path d="M10 32L14 18l10 8 8-18 8 18 10-8 4 14" />
-    <circle cx="32" cy="6" r="2.2" fill="currentColor" />
-    <circle cx="14" cy="15" r="1.8" fill="currentColor" />
-    <circle cx="50" cy="15" r="1.8" fill="currentColor" />
+const strokeIcon = (paths: React.ReactNode) => ({ className }: IconProps) => (
+  <svg className={className} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {paths}
   </svg>
 );
 
-export const IconBrows: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M7 18c8-8 26-8 34 0" />
-    <path d="M9 29c9 8 21 8 30 0" />
-    <path d="M15 32l-3 5M24 35v6M33 32l3 5" />
-  </svg>
-);
-
-export const IconBrowsArch: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M7 22c6-9 17-12 29-4 3 2 5 4 6 5" />
-    <path d="M10 32c8-5 19-5 27 0-8 5-19 5-27 0z" />
-    <circle cx="24" cy="32" r="3" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const IconManicure: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M18 42V14a4 4 0 0 1 8 0v14l8-4a4 4 0 0 1 3 7l-8 11" />
-    <path d="M20 14c1.5 1.5 3.5 1.5 4.5 0" strokeWidth="1.8" />
-  </svg>
-);
-
-export const IconNailPolish: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <rect x="19" y="6" width="10" height="14" rx="2" />
-    <path d="M14 24a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V24z" />
-    <path d="M19 30h10" />
-  </svg>
-);
-
-export const IconPedicure: React.FC<IconProps> = ({ className = '' }) => (
-  <svg viewBox="0 0 48 48" fill="currentColor" className={className} aria-hidden="true">
-    <ellipse cx="22" cy="30" rx="8.5" ry="13.5" />
-    <circle cx="13" cy="10" r="3" />
-    <circle cx="21" cy="7" r="2.6" />
-    <circle cx="28" cy="8" r="2.3" />
-    <circle cx="34" cy="12" r="2" />
-  </svg>
-);
-
-export const IconSpaFoot: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <ellipse cx="16" cy="28" rx="4.5" ry="8" fill="currentColor" stroke="none" />
-    <circle cx="12" cy="15" r="1.7" fill="currentColor" stroke="none" />
-    <circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="20" cy="15" r="1.4" fill="currentColor" stroke="none" />
-    <ellipse cx="32" cy="31" rx="4.5" ry="8" fill="currentColor" stroke="none" />
-    <circle cx="28" cy="18" r="1.4" fill="currentColor" stroke="none" />
-    <circle cx="32" cy="17" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="36" cy="18" r="1.7" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const IconLotus: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M24 40c-10-2-16-8-16-16 6 0 11 2 16 8 5-6 10-8 16-8 0 8-6 14-16 16z" />
-    <path d="M24 32V10" />
-    <path d="M24 10c4 5 6 11 4 17" />
-    <path d="M24 10c-4 5-6 11-4 17" />
-  </svg>
-);
-
-export const IconDiamond: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M12 8h24l8 10-20 24L4 18z" />
-    <path d="M4 18h40M18 8l6 34 6-34" />
-  </svg>
-);
-
-export const IconHeartOutline: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M24 42S6 30 6 18a9 9 0 0 1 18-2 9 9 0 0 1 18 2c0 12-18 24-18 24z" />
-  </svg>
-);
-
-export const IconSparkles: React.FC<IconProps> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 48 48"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <path d="M24 6l3.5 11.5L39 21l-11.5 3.5L24 36l-3.5-11.5L9 21l11.5-3.5L24 6z" />
-    <path d="M37 8v6M34 11h6M11 33v5M8.5 35.5h5" />
-  </svg>
-);
+const IconBrows = strokeIcon(<>
+  <path d="M4 17C17 5 31 6 44 14C29 10 20 12 10 18Q6 21 4 17Z" fill="currentColor" stroke="none"/>
+  <path d="M7 25Q24 39 41 22M10 28L7 31M15 30L13 34M21 31L20 36M27 31L28 36M33 29L36 33M38 26L42 29"/>
+</>);
+const IconBrowsArch = strokeIcon(<>
+  <path d="M4 24Q22 4 44 21C30 17 20 19 9 27Q4 30 4 24Z M12 35Q25 23 37 28M15 14L18 10M24 11L25 6"/>
+</>);
+const IconManicure = strokeIcon(<>
+  <g transform="rotate(32 24 24)">
+    <path d="M15 40V20C15 9 20 5 24 5S33 9 33 20V40M15 31Q24 36 33 31"/>
+    <path d="M17 20C17 10 21 5 24 5S31 10 31 20C31 29 17 29 17 20ZM18 15Q24 10 30 15"/>
+  </g>
+  <path d="M10 8V16M6 12H14M37 29V39M32 34H42"/>
+</>);
+const IconNailPolish = strokeIcon(<>
+  <path d="M19 18V5H29V18M16 19H32L36 26V38Q36 42 32 42H16Q12 42 12 38V26ZM12 27H36M17 31V37M23 9V14"/>
+  <path d="M38 7V15M34 11H42"/>
+</>);
+const IconPedicure = strokeIcon(<>
+  <path d="M16 16C8 21 18 29 16 34C13 42 23 46 28 40C32 35 28 31 31 25C35 17 30 14 25 14Q20 14 16 16Z"/>
+  <ellipse cx="14" cy="10" rx="3.7" ry="4.6" transform="rotate(-20 14 10)"/>
+  <circle cx="23" cy="7" r="2.4"/><circle cx="30" cy="8" r="2"/><circle cx="36" cy="12" r="1.7"/><circle cx="38" cy="18" r="1.3"/>
+  <path d="M18 20Q21 23 21 27"/>
+</>);
+const IconSpaFoot = strokeIcon(<>
+  <path d="M12 12L15 25Q15 29 21 29H37C41 29 42 25 36 24L28 22Q22 20 21 8M4 33Q9 30 14 33T24 33T34 33T44 33M9 39Q14 36 19 39T29 39T39 39"/>
+  <circle cx="34" cy="13" r="3"/><circle cx="40" cy="7" r="1.5"/>
+</>);
+const IconLotus = strokeIcon(<path d="M24 39C9 39 5 28 4 20Q18 19 24 39Q30 19 44 20C43 28 39 39 24 39ZM16 23Q15 15 24 5Q33 15 32 23M24 17V35"/>);
+const IconDiamond = strokeIcon(<path d="M24 3L40 24L24 45L8 24ZM24 3L30 24L24 45L18 24ZM8 24H40"/>);
+const IconHeartOutline = strokeIcon(<path d="M24 41C19 35 5 28 5 17C5 5 20 5 24 18C28 5 43 5 43 17C43 28 29 35 24 41ZM10 18Q10 14 14 13"/>);
+const IconSparkles = strokeIcon(<path d="M20 6Q21 24 36 25Q21 26 20 43Q19 26 4 25Q19 24 20 6ZM36 4V16M30 10H42M37 34V42M33 38H41"/>);
+const IconCrown = strokeIcon(<path d="M9 33L5 14L16 23L24 8L32 23L43 14L39 33ZM10 38H38M24 22V27"/>);
+const IconTiara = strokeIcon(<path d="M5 31L7 19L16 24L24 10L32 24L41 19L43 31Q24 27 5 31ZM9 36Q24 33 39 36M24 20L26 23L24 26L22 23Z"/>);
 
 export const IconWhatsApp: React.FC<IconProps> = ({ className = '' }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -203,8 +62,8 @@ export const IconWhatsApp: React.FC<IconProps> = ({ className = '' }) => (
 );
 
 export const LOGO_ICON_OPTIONS = [
-  { id: 'crown', label: 'Corona Clásica' },
-  { id: 'tiara', label: 'Tiara Real' },
+  { id: 'bloom', label: 'Flor Bettynails' },
+  { id: 'nail_polish', label: 'Esmalte' },
   { id: 'lotus', label: 'Flor de Loto' },
   { id: 'diamond', label: 'Diamante' },
   { id: 'heart', label: 'Corazón' },
@@ -239,6 +98,7 @@ export const SERVICE_ICON_OPTIONS = [
 ] as const;
 
 const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
+  bloom: IconBloom,
   crown: IconCrown,
   tiara: IconTiara,
   brows: IconBrows,
@@ -296,7 +156,7 @@ export const renderBeautyIcon = (
       />
     );
   }
-  const resolvedKey = ICON_COMPONENTS[key] ? key : defaultIconForCategory(fallbackCategory);
+  const resolvedKey = Object.hasOwn(ICON_COMPONENTS, key) ? key : defaultIconForCategory(fallbackCategory);
   const IconComp = ICON_COMPONENTS[resolvedKey] || IconSparkles;
   return <IconComp className={className} />;
 };

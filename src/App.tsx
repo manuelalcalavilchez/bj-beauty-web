@@ -5,14 +5,15 @@ import { BottomNav } from './components/BottomNav';
 import { Footer } from './components/Footer';
 import { HomeViewV2 as HomeView } from './components/HomeViewV2';
 import { BookingRequest } from './components/BookingRequest';
-import { AdminPanel } from './components/AdminPanel';
 import { MyBookingsView } from './components/MyBookingsView';
-import { WhatsAppButton } from './components/WhatsAppButton';
+import { IconWhatsApp } from './components/BeautyIcons';
+import { useWebsite } from './data/useWebsite';
+import { DEFAULT_THEME } from '../website.js';
 import { Appointment, CustomDesign, GiftCard, NailCatalogStyle } from './types';
 import { NAIL_STYLES_CATALOG } from './data/mockData';
-import { apiService, normalizeWhatsAppDigits } from './data/api';
+import { apiService } from './data/api';
 
-const DEFAULT_WHATSAPP = '34614118598';
+const AdminPanel = React.lazy(() => import('./components/AdminPanel').then(module => ({ default: module.AdminPanel })));
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>(() => {
@@ -20,13 +21,15 @@ export default function App() {
     return ['booking', 'mybookings', 'admin'].includes(requestedView || '') ? requestedView! : 'home';
   });
   const [bookingServiceId, setBookingServiceId] = useState<string>('');
-  const [whatsappDigits, setWhatsappDigits] = useState<string>(DEFAULT_WHATSAPP);
+  const site = useWebsite();
+  const { whatsappDigits, whatsappUrl } = site;
+  const [scrollToServices, setScrollToServices] = useState(false);
   // Citas y diseños: persistidos en SQLite a través de la API (server.js)
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [customDesigns, setCustomDesigns] = useState<CustomDesign[]>([]);
 
   const [catalogStyles, setCatalogStyles] = useState<NailCatalogStyle[]>(() => {
-    const saved = localStorage.getItem('bjbeauty_catalog_styles');
+    const saved = localStorage.getItem('bettynails_catalog_styles');
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
@@ -34,7 +37,7 @@ export default function App() {
   });
 
   const [giftCards, setGiftCards] = useState<GiftCard[]>(() => {
-    const saved = localStorage.getItem('bjbeauty_giftcards');
+    const saved = localStorage.getItem('bettynails_giftcards');
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
@@ -42,26 +45,16 @@ export default function App() {
   });
 
   useEffect(() => {
-    let cancelled = false;
-    apiService.getConfig().then((cfg) => {
-      if (!cancelled && cfg?.whatsapp) {
-        setWhatsappDigits(normalizeWhatsAppDigits(cfg.whatsapp, DEFAULT_WHATSAPP));
-      }
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('bjbeauty_catalog_styles', JSON.stringify(catalogStyles));
+    localStorage.setItem('bettynails_catalog_styles', JSON.stringify(catalogStyles));
   }, [catalogStyles]);
 
   useEffect(() => {
-    localStorage.setItem('bjbeauty_giftcards', JSON.stringify(giftCards));
+    localStorage.setItem('bettynails_giftcards', JSON.stringify(giftCards));
   }, [giftCards]);
 
   // Cada cambio de vista en móvil debe empezar arriba (la app anterior conservaba el scroll).
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [activeTab]);
 
   const handleAddBooking = async (appt: Appointment) => {
@@ -101,7 +94,13 @@ export default function App() {
 
   const handleSelectTab = (tab: string) => {
     if (tab === 'booking') setBookingServiceId('');
-    setActiveTab(tab);
+    if (tab === 'services' && activeTab === 'home') {
+      document.getElementById('servicios')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (tab === 'home' && activeTab === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+    setScrollToServices(tab === 'services');
+    setActiveTab(tab === 'services' ? 'home' : tab);
   };
 
   const handleBookService = (serviceId?: string) => {
@@ -109,20 +108,17 @@ export default function App() {
     setActiveTab('booking');
   };
 
-  const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-    'Hola, quiero pedir cita en BJ Beauty'
-  )}`;
-
   const activeBookingCount = appointments.filter(a => a.status === 'Confirmada').length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-transparent font-sans text-[#14101A]">
+    <div data-theme={activeTab === 'admin' ? DEFAULT_THEME : site.theme} className="site flex min-h-screen flex-col">
+      {site.preview && <div className="preview-notice">Vista previa · Las reservas son reales <a href="/">Salir</a></div>}
       {/* Top Navbar */}
       <Navbar 
         activeTab={activeTab} 
         setActiveTab={handleSelectTab} 
         bookingCount={activeBookingCount} 
-        whatsappUrl={whatsappUrl}
+        site={site}
       />
 
       {/* Main View Switcher */}
@@ -137,7 +133,8 @@ export default function App() {
           >
         {activeTab === 'home' && (
           <HomeView 
-            setActiveTab={handleSelectTab} 
+            site={site}
+            scrollToServices={scrollToServices}
             onBookService={handleBookService}
           />
         )}
@@ -152,22 +149,24 @@ export default function App() {
           <MyBookingsView setActiveTab={handleSelectTab} />
         )}
         {activeTab === 'admin' && (
-          <AdminPanel 
-            appointments={appointments}
-            setAppointments={setAppointments}
-            customDesigns={customDesigns}
-            setCustomDesigns={setCustomDesigns}
-            catalogStyles={catalogStyles}
-            setCatalogStyles={setCatalogStyles}
-            onAddToCatalog={handleAddToCatalog}
-          />
+          <React.Suspense fallback={<p className="p-8">Cargando Staff…</p>}>
+            <AdminPanel
+              appointments={appointments}
+              setAppointments={setAppointments}
+              customDesigns={customDesigns}
+              setCustomDesigns={setCustomDesigns}
+              catalogStyles={catalogStyles}
+              setCatalogStyles={setCatalogStyles}
+              onAddToCatalog={handleAddToCatalog}
+            />
+          </React.Suspense>
         )}
           </motion.div>
         </AnimatePresence>
       </main>
 
       {/* Footer */}
-      <Footer />
+      <Footer site={site} />
 
       {/* Mobile Bottom Navigation */}
       <BottomNav 
@@ -177,7 +176,13 @@ export default function App() {
         bookingCount={activeBookingCount}
       />
 
-      <WhatsAppButton whatsappUrl={whatsappUrl} />
+      {
+        whatsappUrl && activeTab !== 'admin' && (
+          <a className="floating-chat hidden lg:flex" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp">
+            <IconWhatsApp className="size-6" />
+          </a>
+        )
+      }
     </div>
   );
 }

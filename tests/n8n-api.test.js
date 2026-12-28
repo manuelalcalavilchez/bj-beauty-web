@@ -45,8 +45,8 @@ const api = (pathname, options = {}) => fetch(baseUrl + pathname, {
 });
 
 before(async () => {
-  tempDir = await mkdtemp(path.join(os.tmpdir(), 'bj-beauty-n8n-'));
-  dbPath = path.join(tempDir, 'bjbeauty-test.db');
+  tempDir = await mkdtemp(path.join(os.tmpdir(), 'bettynails-n8n-'));
+  dbPath = path.join(tempDir, 'bettynails-test.db');
   mockWebhook = http.createServer((req,res)=>{
     let body=''; req.on('data',chunk=>{body+=chunk;}); req.on('end',()=>{
       if(req.headers['x-bj-booking-key'] !== 'synthetic-only') {res.writeHead(401);res.end('{}');return;}
@@ -72,6 +72,11 @@ before(async () => {
      VALUES (?, ?, ?, ?, ?)`,
     ['main', 1, JSON.stringify(days.map(day=>({day,open:'09:00',close:'10:30',enabled:day!=='domingo'}))), JSON.stringify([`${bookingDate} 09:30-10:00`]), '[]']
   );
+  const previousName = ['BJ', 'Beauty'].join(' ');
+  await dbRun(setupDb, `UPDATE "${legacyName}" SET name=?, phone=?, whatsapp=?, logo=? WHERE id='main'`,
+    [previousName, '600 000 042', '34600000043', 'crown']);
+  await dbRun(setupDb, 'CREATE TABLE site_content (key TEXT PRIMARY KEY, value TEXT, updatedAt TEXT)');
+  await dbRun(setupDb, 'INSERT INTO site_content (key,value) VALUES (?,?)', ['hero_kicker', 'Estudio ' + previousName.toUpperCase()]);
   await dbRun(setupDb, 'CREATE TABLE services (id TEXT PRIMARY KEY,name TEXT,duration INTEGER,price REAL,description TEXT,active INTEGER,approvalRequired INTEGER)');
   for (const [id,name,duration,price] of [['diseno-laminado-cejas','Diseño y laminado de cejas',1,10],['manicura','Manicura',2,20],['pedicura','Pedicura',3,30]]) {
     await dbRun(setupDb,'INSERT INTO services (id,name,duration,price,description,active,approvalRequired) VALUES (?,?,?,?,?,1,NULL)',[id,name,duration,price,'Prueba sintética']);
@@ -107,7 +112,7 @@ before(async () => {
     } catch { /* server is still starting */ }
     await delay(100);
   }
-  if (!ready) throw new Error('BJ Beauty test server did not become ready. Output: ' + serverOutput.join('').slice(-5000));
+  if (!ready) throw new Error('Bettynails test server did not become ready. Output: ' + serverOutput.join('').slice(-5000));
 
   db = new sqlite3.Database(dbPath);
   const salonName = 'sal' + String.fromCharCode(0x00f3) + 'n_config';
@@ -125,8 +130,8 @@ before(async () => {
       (id, locator, serviceIds, addonIds, specialistId, date, time, totalPrice, totalDuration,
        clientName, clientPhone, clientEmail, status, notes, createdAt, updatedAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ['existing-test', 'BJB-0001', '["manicura"]', '[]', 'any', bookingDate, '12:00',
-      20, 30, 'Cliente de prueba', '611296406', '', 'Confirmada', '',
+    ['existing-test', 'BTN-0001', '["manicura"]', '[]', 'any', bookingDate, '12:00',
+      20, 30, 'Cliente de prueba', '600000041', '', 'Confirmada', '',
       new Date().toISOString(), new Date().toISOString()]
   );
 });
@@ -154,6 +159,38 @@ test('migra el nombre antiguo de salón sin perder su configuración', async () 
   assert.equal(JSON.parse(config.workingHours).length, 7);
 });
 
+test('actualiza la marca y mantiene los contactos independientes del salón', async () => {
+  const config = await (await fetch(baseUrl + '/api/config')).json();
+  assert.equal(config.name, 'Bettynails');
+  assert.equal(config.logo, 'bloom');
+  assert.equal(config.phone, '600 000 042');
+  assert.equal(config.whatsapp, '34600000043');
+  const catalog = await (await api('/api/integrations/n8n/catalog')).json();
+  assert.equal(catalog.salon.name, config.name);
+  const { content } = await (await fetch(baseUrl + '/api/content')).json();
+  assert.equal(content.hero_kicker, 'Estudio Bettynails');
+});
+
+test('solo Staff puede publicar uno de los cinco estilos sin modificar contenidos', async () => {
+  const load = async () => (await (await fetch(baseUrl + '/api/content')).json()).content;
+  const initial = await load();
+  assert.equal(initial.web_theme, 'classic');
+  const headers = { 'Content-Type': 'application/json' };
+  const publish = web_theme => fetch(baseUrl + '/api/content', {
+    method: 'PUT', headers, body: JSON.stringify({ content: { web_theme } })
+  });
+  assert.equal((await publish('natural')).status, 401);
+  const login = await fetch(baseUrl + '/api/staff/login', { method: 'POST', headers, body: JSON.stringify({ pin: staffPin }) });
+  headers.Authorization = 'Bearer ' + (await login.json()).token;
+  assert.equal((await publish('inventado')).status, 400);
+  assert.deepEqual(await load(), initial);
+  for (const id of ['modern', 'natural', 'editorial', 'alternative', 'classic']) {
+    assert.equal((await publish(id)).status, 200);
+    assert.deepEqual(await load(), { ...initial, web_theme: id });
+  }
+  assert.equal(await dbGet(db, "SELECT value FROM site_content WHERE key='web_theme'"), undefined);
+});
+
 test('migra exactamente el catálogo demo y conserva los días deshabilitados y la aprobación', async () => {
   assert.deepEqual(demoMigration.prices.map(({duration,price,approvalRequired})=>({duration,price,approvalRequired})),
     Array(3).fill({duration:60,price:20,approvalRequired:null}));
@@ -167,7 +204,7 @@ test('protege la API y devuelve el catálogo con la clave correcta', async () =>
   assert.equal(missing.status, 401);
   const health = await api('/api/integrations/n8n/health');
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).service, 'bj-beauty');
+  assert.equal((await health.json()).service, 'bettynails');
   const catalog = await api('/api/integrations/n8n/catalog');
   assert.equal(catalog.status, 200);
   const body = await catalog.json();
@@ -177,10 +214,10 @@ test('protege la API y devuelve el catálogo con la clave correcta', async () =>
 test('exige teléfono y verifica la titularidad en consultas individuales', async () => {
   assert.equal((await api('/api/integrations/n8n/appointments/existing-test')).status, 400);
   assert.equal((await api('/api/integrations/n8n/appointments/existing-test?phone=699999999')).status, 404);
-  assert.equal((await api('/api/integrations/n8n/appointments/existing-test?phone=611296406')).status, 200);
-  assert.equal((await api('/api/integrations/n8n/appointments/by-locator/BJB-0001')).status, 400);
-  assert.equal((await api('/api/integrations/n8n/appointments/by-locator/BJB-0001?phone=34611296406')).status, 200);
-  const byPhone = await api('/api/integrations/n8n/appointments/by-phone/611296406?status=Confirmada');
+  assert.equal((await api('/api/integrations/n8n/appointments/existing-test?phone=600000041')).status, 200);
+  assert.equal((await api('/api/integrations/n8n/appointments/by-locator/BTN-0001')).status, 400);
+  assert.equal((await api('/api/integrations/n8n/appointments/by-locator/BTN-0001?phone=34600000041')).status, 200);
+  const byPhone = await api('/api/integrations/n8n/appointments/by-phone/600000041?status=Confirmada');
   assert.equal(byPhone.status, 200);
   assert.equal((await byPhone.json()).count, 1);
   assert.equal((await api('/api/integrations/n8n/appointments/by-phone/123')).status, 400);
@@ -199,7 +236,7 @@ test('calcula disponibilidad con la cabina genérica y valida fechas y horas', a
 test('crea reservas de forma idempotente y no permite solapamientos', async () => {
   const payload = {
     clientName: 'Cliente de prueba',
-    clientPhone: '611296406',
+    clientPhone: '600000041',
     serviceIds: ['manicura'],
     date: bookingDate,
     time: '09:00',
@@ -238,9 +275,9 @@ test('exige teléfono al cancelar y no permite reactivar una cita cancelada', as
   assert.equal(missingPhone.status, 400);
   const wrongPhone = await api('/api/integrations/n8n/appointments/existing-test/cancel?phone=699999999', { method: 'POST' });
   assert.equal(wrongPhone.status, 404);
-  const cancelled = await api('/api/integrations/n8n/appointments/existing-test/cancel?phone=611296406', { method: 'POST' });
+  const cancelled = await api('/api/integrations/n8n/appointments/existing-test/cancel?phone=600000041', { method: 'POST' });
   assert.equal(cancelled.status, 200);
-  const reactivated = await api('/api/integrations/n8n/appointments/existing-test/confirm?phone=611296406', { method: 'POST' });
+  const reactivated = await api('/api/integrations/n8n/appointments/existing-test/confirm?phone=600000041', { method: 'POST' });
   assert.equal(reactivated.status, 403);
 });
 test('la web comparte horarios y bloqueos con la agenda sin publicar datos internos', async () => {
@@ -274,7 +311,7 @@ test('web confirma servicios normales; los especiales bloquean hueco y requieren
   assert.equal(result.status,'Pendiente'); assert.ok(result.locator);
   const pending=await dbGet(db,'SELECT status,privacyAcceptedAt,privacyPolicyVersion,noticePending FROM appointments WHERE id=?',[result.id]);
   assert.equal(pending.status,'Pendiente'); assert.ok(pending.privacyAcceptedAt); assert.equal(pending.noticePending,'Aceptado por WhatsApp');
-  assert.equal(managerNotices.at(-1).text, `Solicitud pendiente de aprobación · BJ Beauty\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
+  assert.equal(managerNotices.at(-1).text, `Solicitud pendiente de aprobación · Bettynails\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
   const noticeCount=managerNotices.length;
   assert.equal((await api('/api/integrations/n8n/appointments/'+result.id+'/confirm?phone=600000000',{method:'POST'})).status,403);
   assert.equal((await put('appointments/'+result.id,{status:'Completada'},token)).status,409);
@@ -282,7 +319,7 @@ test('web confirma servicios normales; los especiales bloquean hueco y requieren
   assert.deepEqual(confirms.map(r=>r.status),[200,200]);
   assert.equal(managerNotices.length,noticeCount+1);
   assert.equal((await dbGet(db,'SELECT noticeConfirmed FROM appointments WHERE id=?',[result.id])).noticeConfirmed,'Aceptado por WhatsApp');
-  assert.equal(managerNotices.at(-1).text, `Cita confirmada · BJ Beauty\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
+  assert.equal(managerNotices.at(-1).text, `Cita confirmada · Bettynails\nLocalizador: ${result.locator}\nFecha y hora: ${bookingDate} · 10:00\nCliente: Prueba local\nConsulta los detalles en Staff.`);
   assert.equal((await put('services/'+service.id,{...service,approvalRequired:false},token)).status,200);
   const checkDate=new Date(Date.parse(bookingDate+'T12:00Z')+2*86400000).toISOString().slice(0,10);
   const confirmed=await post('booking-request',{...payload,preferredDate:checkDate});
@@ -354,7 +391,7 @@ test('una avería de avisos no deshace la reserva ni su aprobación por Staff', 
 
 
 test('si existe otro servicio activo, no se reescribe el catálogo demo parcialmente personalizado', async () => {
-  const dir=await mkdtemp(path.join(os.tmpdir(),'bj-demo-custom-'));
+  const dir=await mkdtemp(path.join(os.tmpdir(),'bettynails-demo-custom-'));
   const file=path.join(dir,'custom.sqlite');
   const secondPort=port+1;
   let fixture,child;

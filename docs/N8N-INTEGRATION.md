@@ -32,4 +32,4 @@ Variables privadas: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_
 
 ## Corte
 
-Antes de reubicar la API, inventariar los workflows activos que llaman estas rutas, sus URL de destino y las ejecuciones en curso. Congelar sólo el tráfico correspondiente a BJ, sin desactivar automatizaciones de otros proyectos. Reanudar después de verificar la salud y credenciales de la app. Prevenir bucles/dobles respuestas en WhatsApp y no reenviar mensajes históricos de prueba.
+Antes de reubicar la API, inventariar los workflows activos que llaman estas rutas, sus URL de destino y las ejecuciones en curso. Congelar sólo el tráfico correspondiente a Bettynails, sin desactivar automatizaciones de otros proyectos. Reanudar después de verificar la salud y credenciales de la app. Prevenir bucles/dobles respuestas en WhatsApp y no reenviar mensajes históricos de prueba.

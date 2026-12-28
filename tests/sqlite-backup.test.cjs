@@ -13,7 +13,7 @@ const run = (db, sql) => new Promise((resolve, reject) => db.run(sql, error => e
 const close = db => new Promise((resolve, reject) => db.close(error => error ? reject(error) : resolve()));
 
 test('backup SQLite online: copia privada íntegra, sin filas en salida ni sobrescritura', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bj-sqlite-backup-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bettynails-sqlite-backup-'));
   const source = path.join(dir,'source.sqlite');
   const dest = path.join(dir,'snapshot.sqlite');
   const synthetic = 'SYNTHETIC-PRIVATE-ROW-NEVER-PRINT';

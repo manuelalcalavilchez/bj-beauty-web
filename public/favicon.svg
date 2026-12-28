@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FDEEF3"/><path d="M20 18 L22 9 L27 14 L32 6 L37 14 L42 9 L44 18 Z" fill="#B8923A"/><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="30" fill="#2B0F1E">BJ</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 56 56">
+  <rect x="-4" y="-4" width="56" height="56" rx="14" fill="#801d38"/>
+  <g fill="none" stroke="#fffaf6" stroke-width="2.4">
+    <path id="petal" d="M24 24C10 8 24-4 28 7Q31 15 24 24Z"/>
+    <use href="#petal" transform="rotate(45 24 24)"/>
+    <use href="#petal" transform="rotate(90 24 24)"/>
+    <use href="#petal" transform="rotate(135 24 24)"/>
+    <use href="#petal" transform="rotate(180 24 24)"/>
+    <use href="#petal" transform="rotate(225 24 24)"/>
+    <use href="#petal" transform="rotate(270 24 24)"/>
+    <use href="#petal" transform="rotate(315 24 24)"/>
+  </g>
+</svg>

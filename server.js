@@ -1,4 +1,5 @@
-﻿import 'dotenv/config';
+import { SITE_CONTENT_DEFAULTS, isTheme } from './website.js';
+import 'dotenv/config';
 import express from 'express';
 import sqlite3 from 'sqlite3';
 import cors from 'cors';
@@ -23,7 +24,11 @@ app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
 // SQLite persistente: el directorio se crea antes de abrir la base de datos.
 process.umask(0o077); // Nuevos archivos operativos privados, sin cambiar permisos de archivos existentes.
-const dbPath = process.env.DB_PATH || path.join(__dirname, 'data', 'bjbeauty.db');
+// Respeta las rutas configuradas y los volúmenes anteriores, sin renombrar bases en uso.
+const dataDir = path.join(__dirname, 'data');
+const previousFiles = ['bjbeauty.db', 'bjbeauty.sqlite'];
+const previousDb = previousFiles.map(file => path.join(dataDir, file)).find(file => fs.existsSync(file));
+const dbPath = process.env.DB_PATH || previousDb || path.join(dataDir, 'bettynails.sqlite');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
 const db = new sqlite3.Database(dbPath, (err) => { if (err) console.error('Database error:', err); else console.log('SQLite conectado:', dbPath); });
 const dbRun = (sql, params = []) => new Promise((resolve, reject) => { db.run(sql, params, function (err) { if (err) reject(err); else resolve(this); }); });
@@ -42,6 +47,62 @@ const repairMojibake = (value) => {
   for (const [broken, correct] of replacements) repaired = repaired.split(broken).join(correct);
   return repaired;
 };
+
+// Solo material público del salón. Nunca se modifican teléfonos de clientes,
+// reservas, documentos emitidos ni credenciales de las integraciones.
+const retiredPhoneHash = '77790a16d9bb0a891c29aeaa17cf32da46ad1330e4563200d0817d0c87752b39';
+const previousBrand = /bj[\s._-]*beauty/i;
+const refreshPublicText = value => {
+  if (typeof value !== 'string') return value;
+  const text = value.replace(/(?<!\d)(?:(?:\+|00)?34[ ().-]*)?6(?:[ ().-]*\d){8}(?!\d)/g, candidate => {
+    const local = candidate.replace(/\D/g, '').slice(-9);
+    return crypto.createHash('sha256').update(local).digest('hex') === retiredPhoneHash ? '' : candidate;
+  });
+  return text.replace(/bj[\s._-]*beauty/gi, 'Bettynails');
+};
+
+async function updateSalonBrand() {
+  const publicFields = {
+    salón_config: ['name', 'description', 'phone', 'whatsapp', 'hours', 'address', 'email', 'legalPhone', 'legalTitular',
+      'legalAddress', 'legalEmail', 'legalCustomNotice', 'privacyCustomText', 'cookiesCustomText', 'logo'],
+    site_content: ['key', 'value'],
+    specialists: ['name', 'role', 'description'],
+    services: ['name', 'description', 'shortDescription', 'longDescription', 'instagramSource'],
+    gallery: ['title', 'caption'],
+    offers: ['title', 'description', 'badge'],
+  };
+  await dbRun('BEGIN IMMEDIATE');
+  try {
+    for (const [table, fields] of Object.entries(publicFields)) {
+      const rows = await dbAll(`SELECT rowid, ${fields.join(', ')} FROM ${table}`);
+      for (const row of rows) {
+        const changes = {};
+        for (const field of fields) {
+          const value = row[field];
+          if (field === 'key' || typeof value !== 'string') continue;
+          let next;
+          if (field === 'logo') {
+            next = !value || value === '/assets/logo.jpg' || previousBrand.test(row.name) ? 'bloom' : value;
+          } else if (['instagramSource', 'email', 'legalEmail'].includes(field) || /_url$|_handle$/.test(row.key)) {
+            // No inventar cuentas, enlaces ni buzones de destino para la nueva marca.
+            next = refreshPublicText(value) === value ? value : '';
+          } else {
+            next = refreshPublicText(value);
+          }
+          if (next !== value) changes[field] = next;
+        }
+        const keys = Object.keys(changes);
+        if (!keys.length) continue;
+        const assignments = keys.map(key => key + ' = ?').join(', ');
+        await dbRun(`UPDATE ${table} SET ${assignments} WHERE rowid = ?`, [...Object.values(changes), row.rowid]);
+      }
+    }
+    await dbRun('COMMIT');
+  } catch (error) {
+    await dbRun('ROLLBACK');
+    throw error;
+  }
+}
 
 // ==================== EMAIL (nodemailer) ====================
 const TEMPLATES_DIR = path.join(__dirname, 'templates');
@@ -103,7 +164,7 @@ const sendEmail = async ({ to, subject, templateName, vars }) => {
       return { success: false, dev: true };
     }
     await transporter.sendMail({
-      from: process.env.SMTP_FROM || `"BJ Beauty" <${process.env.SMTP_USER}>`,
+      from: process.env.SMTP_FROM || `"Bettynails" <${process.env.SMTP_USER}>`,
       to,
       subject,
       html
@@ -312,31 +373,6 @@ app.post('/api/staff/logout', requireStaff, (req, res) => {
 
 // ==================== CONTENIDOS DE LA WEB ====================
 // Textos editables desde Staff > Contenidos. Los valores por defecto reproducen la portada actual.
-const SITE_CONTENT_DEFAULTS = {
-  hero_kicker: 'BJ Beauty · Estética y Bienestar',
-  hero_title: 'Tu belleza,',
-  hero_title_highlight: 'nuestra pasión.',
-  hero_subtitle: 'Diseño y laminado de cejas · Manicura · Pedicura. Reserva tu cita en menos de un minuto.',
-  hero_cta_booking: 'Solicitar cita',
-  hero_cta_instagram: 'WhatsApp 614 118 598',
-  hero_cta_whatsapp: 'WhatsApp',
-  services_kicker: 'Servicios',
-  services_title: 'Nuestros servicios',
-  services_intro: 'Cejas, manos y pies con la calidad que mereces.',
-  services_empty: 'No hay servicios activos publicados.',
-  gallery_kicker: 'Galería',
-  gallery_title: 'Resultados que enamoran',
-  gallery_cta: 'Reservar',
-  gallery_empty_title: 'La galería está pendiente de fotografías.',
-  gallery_empty_text: 'Añade las imágenes reales desde Staff y aparecerán aquí.',
-  closing_title: 'Reserva tu cita',
-  closing_subtitle: 'Calidad en cada servicio · Tu belleza, nuestra prioridad',
-  closing_cta_booking: 'Solicitar cita',
-  instagram_handle: '',
-  instagram_url: '',
-  facebook_url: '',
-  tiktok_url: ''
-};
 const SITE_CONTENT_MAX_LENGTH = 1000;
 
 const loadSiteContent = async () => {
@@ -345,6 +381,7 @@ const loadSiteContent = async () => {
   let updatedAt = null;
   for (const row of rows) {
     if (Object.prototype.hasOwnProperty.call(SITE_CONTENT_DEFAULTS, row.key) && typeof row.value === 'string') {
+      if (row.key === 'web_theme' && !isTheme(row.value)) continue;
       content[row.key] = row.value;
       if (!updatedAt || row.updatedAt > updatedAt) updatedAt = row.updatedAt;
     }
@@ -371,6 +408,8 @@ app.put('/api/content', requireStaff, async (req, res) => {
       if (!Object.prototype.hasOwnProperty.call(SITE_CONTENT_DEFAULTS, key)) continue;
       if (typeof raw !== 'string') return res.status(400).json({ error: `El campo ${key} debe ser texto` });
       const value = raw.trim();
+      if (refreshPublicText(value) !== value) return res.status(400).json({ error: 'Revisa la marca o el contacto anterior antes de publicar.' });
+      if (key === 'web_theme' && !isTheme(value)) return res.status(400).json({ error: 'Elige una apariencia disponible.' });
       if (value.length > SITE_CONTENT_MAX_LENGTH) return res.status(400).json({ error: `El campo ${key} supera ${SITE_CONTENT_MAX_LENGTH} caracteres` });
       if (['instagram_url', 'facebook_url', 'tiktok_url'].includes(key) && value && !/^https:\/\/[^\s]+$/i.test(value)) {
         return res.status(400).json({ error: 'Los enlaces de redes sociales deben empezar por https://' });
@@ -689,7 +728,7 @@ const initDatabase = async () => {
     if (Number(specialistCount?.c || 0) === 0) {
       await dbRun(
         'INSERT INTO specialists (id, name, role, photo, description, active) VALUES (?, ?, ?, ?, ?, 1)',
-        ['any', 'Cualquiera disponible', 'Equipo BJ Beauty', '', 'Asignación automática a la cabina disponible.']
+        ['any', 'Cualquiera disponible', 'Equipo Bettynails', '', 'Asignación automática a la cabina disponible.']
       );
     }
 
@@ -711,11 +750,11 @@ const initDatabase = async () => {
           workingHours, blockedSlots, vacations, nailShapes, nailLengths, nailStyles, products, updatedAt)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          'main', 'BJ Beauty',
+          'main', 'Bettynails',
           'Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura · Tu belleza, nuestra pasión',
-          '611296406', '', '',
+          '', '', '',
           'Lunes a sábado · 09:00–13:00 y 17:00–20:00',
-          '', '', '#2B0F1E', '#E0407F', '#FDEEF3', '34614118598',
+          'bloom', '', '#401824', '#88213C', '#FFFAF6', '',
           1, JSON.stringify(defaultHours), JSON.stringify([]), JSON.stringify([]),
           JSON.stringify([]),
           JSON.stringify([]),
@@ -772,6 +811,7 @@ const initDatabase = async () => {
     }
     if (repairedTextValues) console.log('Textos históricos corregidos:', repairedTextValues);
 
+    await updateSalonBrand();
     console.log('Base de datos inicializada correctamente');
   } catch (err) {
     console.error('Error inicializando BD:', err);
@@ -945,7 +985,7 @@ app.post('/api/appointments', requireStaff, async (req, res) => {
     const {totalPrice} = result;
     sendEmail({
       to: clientEmail,
-      subject: `Tu cita está confirmada · Localizador ${locator}  BJ Beauty`,
+      subject: `Tu cita está confirmada · Localizador ${locator} · Bettynails`,
       templateName: 'booking-confirmed.html',
       vars: { clientName, locator, date, time, totalPrice: totalPrice ?? 0 }
     });
@@ -990,7 +1030,7 @@ app.put('/api/appointments/:id', requireStaff, async (req, res) => {
       if ((confirmation || cancellation) && current.clientEmail) {
         const sent = await sendEmail({
           to: current.clientEmail,
-          subject: confirmation ? 'Tu cita está confirmada · ' + current.locator + ' · BJ Beauty' : 'Tu cita ' + current.locator + ' ha sido cancelada · BJ Beauty',
+          subject: confirmation ? 'Tu cita está confirmada · ' + current.locator + ' · Bettynails' : 'Tu cita ' + current.locator + ' ha sido cancelada · Bettynails',
           templateName: confirmation ? 'booking-confirmed.html' : 'booking-cancelled.html',
           vars:{clientName:current.clientName,locator:current.locator,date:current.date,time:current.time,totalPrice:current.totalPrice}
         });
@@ -1132,7 +1172,7 @@ const isPastAppointment = (a) => { const now = madridNow(); const start = toMinu
 
 
 app.get('/api/integrations/n8n/health', n8nApiGuard, (req, res) => {
-  res.json({ success: true, service: 'bj-beauty', version: 1, verifactu: 'not-active' });
+  res.json({ success: true, service: 'bettynails', version: 1, verifactu: 'not-active' });
 });
 
 app.get('/api/integrations/n8n/appointments/:id', n8nApiGuard, requireN8nPhone, async (req, res) => {
@@ -1166,7 +1206,7 @@ const n8nSetStatus = async (req, res, targetStatus) => {
     const changed = await dbRun('UPDATE appointments SET status = ?, lastActionSource = ?, lastActionAt = ?, updatedAt = ? WHERE id = ? AND status IS ?', [targetStatus, 'n8n', now, now, req.params.id,current.status]);
     if (!changed.changes) return res.status(409).json({error:'La cita ha cambiado. Consulta de nuevo.'});
     const updated = await dbGet('SELECT * FROM appointments WHERE id = ?', [req.params.id]);
-    if (targetStatus === 'Cancelada' && updated?.clientEmail) sendEmail({ to: updated.clientEmail, subject: 'Tu cita ' + updated.locator + ' ha sido cancelada - BJ Beauty', templateName: 'booking-cancelled.html', vars: { clientName: updated.clientName, locator: updated.locator, date: updated.date, time: updated.time } });
+    if (targetStatus === 'Cancelada' && updated?.clientEmail) sendEmail({ to: updated.clientEmail, subject: 'Tu cita ' + updated.locator + ' ha sido cancelada - Bettynails', templateName: 'booking-cancelled.html', vars: { clientName: updated.clientName, locator: updated.locator, date: updated.date, time: updated.time } });
     res.json({ success: true, action: targetStatus, appointment: serializeAppointment(updated) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
@@ -1343,7 +1383,7 @@ const notifyBookingManager = async (appt, status) => {
     const claim = await dbRun('UPDATE appointments SET ' + field + '=? WHERE id=? AND ' + field + ' IS NULL', ['Enviando', appt.id]);
     if (!claim.changes) return (await dbGet('SELECT ' + field + ' AS notice FROM appointments WHERE id=?',[appt.id]))?.notice;
     try {
-      const text = (status === 'Confirmada' ? 'Cita confirmada' : 'Solicitud pendiente de aprobación') + ' · BJ Beauty\n' + 'Localizador: ' + appt.locator + '\nFecha y hora: ' + appt.date + ' · ' + appt.time + '\nCliente: ' + appt.clientName + '\nConsulta los detalles en Staff.';
+      const text = (status === 'Confirmada' ? 'Cita confirmada' : 'Solicitud pendiente de aprobación') + ' · Bettynails\n' + 'Localizador: ' + appt.locator + '\nFecha y hora: ' + appt.date + ' · ' + appt.time + '\nCliente: ' + appt.clientName + '\nConsulta los detalles en Staff.';
       const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-BJ-Booking-Key':key},body:JSON.stringify({text}),signal:AbortSignal.timeout(10000),redirect:'error'});
       const body = await r.json().catch(()=>({}));
       result = r.ok && (body.key?.id || body.id || body.message?.key?.id) ? 'Aceptado por WhatsApp' : 'Envio sin confirmar';
@@ -1397,7 +1437,7 @@ const createBooking = async (b, source) => withBookingLock(async () => {
         [id, locator, JSON.stringify(svc.services.map(x => x.id)), '[]', specialistId, date, toHHMM(toMinutes(time)), svc.totalPrice, svc.totalDuration, clientName, phone, clientEmail, status, notes, ts, ts, source, ts, source === 'web' ? ts : null, source === 'web' ? String(b.privacyPolicyVersion || '2026-11-27').slice(0,40) : null]);
       const created = await dbGet('SELECT * FROM appointments WHERE id = ?', [id]);
       const managerNotification = await notifyBookingManager(created,status);
-      if (status === 'Confirmada' && clientEmail) sendEmail({ to: clientEmail, subject: 'Tu cita esta confirmada - PIN ' + locator + ' - BJ Beauty', templateName: 'booking-confirmed.html', vars: { clientName, locator, date, time: created.time, totalPrice: svc.totalPrice } });
+      if (status === 'Confirmada' && clientEmail) sendEmail({ to: clientEmail, subject: 'Tu cita esta confirmada - PIN ' + locator + ' - Bettynails', templateName: 'booking-confirmed.html', vars: { clientName, locator, date, time: created.time, totalPrice: svc.totalPrice } });
       return { status: 201, body: { success: true, appointment: serializeAppointment(created), managerNotification } };
 });
 app.post('/api/integrations/n8n/appointments', n8nApiGuard, async (req, res) => {
@@ -1473,7 +1513,7 @@ app.get('/api/config', async (req, res) => {
     const publicConfig = Object.fromEntries(
       PUBLIC_CONFIG_FIELDS.filter((field) => config[field] !== undefined).map((field) => [field, config[field]])
     );
-    res.set('Cache-Control', 'public, max-age=60');
+    res.set('Cache-Control', 'no-cache');
     res.json(publicConfig);
   } catch (err) {
     console.error('Error leyendo configuración pública:', err);
@@ -1486,7 +1526,9 @@ app.get('/api/staff/config', requireStaff, async (req, res) => {
   try {
     const config = await dbGet('SELECT * FROM salón_config WHERE id = ?', ['main']);
     res.set('Cache-Control', 'no-store');
-    res.json(config || {});
+    const autopilot = process.env.AUTOPILOT_STAFF_URL?.trim() || '';
+    const autopilotUrl = /^https:\/\/[^\s]+$/i.test(autopilot) && URL.canParse(autopilot) ? autopilot : '';
+    res.json({ ...config, autopilotUrl });
   } catch (err) {
     console.error('Error leyendo configuración Staff:', err);
     res.status(500).json({ error: 'No se pudo cargar la configuración.' });
@@ -1496,6 +1538,9 @@ app.get('/api/staff/config', requireStaff, async (req, res) => {
 app.put('/api/config', requireStaff, async (req, res) => {
   try {
     const { name, description, phone, email, address, hours, logo, coverPhoto, primaryColor, accentColor, backgroundColor, whatsapp, calendarPublic, workingHours, blockedSlots, vacations, nailShapes, nailLengths, nailStyles, products, dashboardModules, legalTitular, legalNif, legalAddress, legalEmail, legalPhone, legalRegistry, legalCustomNotice, privacyCustomText, cookiesCustomText } = req.body;
+    if ([name, description, phone, whatsapp, legalPhone, legalCustomNotice, privacyCustomText, cookiesCustomText].some(value => refreshPublicText(value) !== value)) {
+      return res.status(400).json({ error: 'Revisa los datos del salón. Retira la marca o el número anterior antes de guardar.' });
+    }
     if (!Array.isArray(workingHours) || workingHours.some(h => {
       if (h.enabled === false) return false;
       const times = h.breakStart || h.breakEnd ? [h.open,h.breakStart,h.breakEnd,h.close] : [h.open,h.close];
@@ -1529,7 +1574,7 @@ app.post('/api/services', requireStaff, async (req, res) => {
     const now = new Date().toISOString();
     await dbRun(
       'INSERT INTO services (id, name, duration, price, description, shortDescription, longDescription, category, icon, featured, sortOrder, instagramSource, updatedAt, approvalRequired, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
-      [id, name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '@bjbeauty.nails', now, approvalRequired == null ? null : Number(approvalRequired)]
+      [id, name, duration ?? null, price ?? null, description || shortDescription || '', shortDescription || description || '', longDescription || '', category || 'diseno_personalizado', icon || '', featured ? 1 : 0, Number(sortOrder) || 0, instagramSource || '', now, approvalRequired == null ? null : Number(approvalRequired)]
     );
 
     res.json({ success: true, id });
@@ -1658,7 +1703,7 @@ app.delete('/api/staff/offers/:id', requireStaff, async (req, res) => {
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-const newVoucherCode = () => `BJ-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+const newVoucherCode = () => `BN-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 let voucherRedemptionQueue = Promise.resolve();
 const withVoucherRedemptionLock = (fn) => { const run = voucherRedemptionQueue.then(fn, fn); voucherRedemptionQueue = run.catch(() => {}); return run; };
 app.get('/api/staff/vouchers', requireStaff, async (req, res) => {
@@ -1683,7 +1728,7 @@ app.post('/api/staff/vouchers/:id/send-email', requireStaff, async (req, res) =>
     const v=await dbGet('SELECT * FROM gift_vouchers WHERE id = ?', [req.params.id]);
     if(!v)return res.status(404).json({error:'Bono no encontrado.'});
     if(!v.recipientEmail)return res.status(400).json({error:'El bono no tiene email de destinatario.'});
-    const result=await sendEmail({to:v.recipientEmail,subject:'Tu bono regalo de BJ Beauty ✨',templateName:'gift-voucher.html',vars:{recipientName:v.recipientName||'Una persona especial',amount:Number(v.initialAmount).toFixed(2).replace('.',','),balance:Number(v.balance).toFixed(2).replace('.',','),code:v.code,message:v.message||'Disfruta de un momento solo para ti.',expiresAt:v.expiresAt?'Válido hasta: '+v.expiresAt:'Sin fecha de caducidad indicada'}});
+    const result=await sendEmail({to:v.recipientEmail,subject:'Tu bono regalo de Bettynails ✨',templateName:'gift-voucher.html',vars:{recipientName:v.recipientName||'Una persona especial',amount:Number(v.initialAmount).toFixed(2).replace('.',','),balance:Number(v.balance).toFixed(2).replace('.',','),code:v.code,message:v.message||'Disfruta de un momento solo para ti.',expiresAt:v.expiresAt?'Válido hasta: '+v.expiresAt:'Sin fecha de caducidad indicada'}});
     if(!result.success)return res.status(502).json({error:result.error||'No se pudo enviar el correo.'});
     res.json({success:true,dev:Boolean(result.dev),email:v.recipientEmail});
   }catch(err){res.status(500).json({error:err.message});}
@@ -1910,7 +1955,7 @@ app.post('/api/booking-request', bookingRequestRateLimit, async (req, res) => {
     const emailResults = await Promise.all([
       sendEmail({
         to: clientEmail,
-        subject: 'Hemos recibido tu solicitud de cita - BJ Beauty',
+        subject: 'Hemos recibido tu solicitud de cita - Bettynails',
         templateName: 'booking-confirmation.html',
         vars: requestEmailVars
       }),
