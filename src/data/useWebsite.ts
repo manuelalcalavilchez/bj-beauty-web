@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SITE_CONTENT_DEFAULTS, isTheme } from '../../website.js';
+import { logoFavicon } from './logo';
 import { apiService, CONFIG_UPDATED_EVENT, CONTENT_UPDATED_EVENT, normalizeWhatsAppDigits } from './api';
 
 export type Salon = { phone?: string; whatsapp?: string; hours?: string; logo?: string };
@@ -11,6 +12,14 @@ export function useWebsite() {
   const [content, setContent] = useState<Record<string, string>>(SITE_CONTENT_DEFAULTS);
 
   const theme = isTheme(preview) ? preview : content.web_theme;
+
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    const src = logoFavicon(config.logo);
+    link.type = src.startsWith('data:') ? src.slice(5, src.indexOf(';')) : 'image/svg+xml';
+    link.href = src;
+  }, [config.logo]);
 
   useEffect(() => {
     const fallback = window.setTimeout(() => setReady(true), 1800);

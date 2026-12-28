@@ -152,7 +152,7 @@ export const renderBeautyIcon = (
         src={key}
         alt=""
         referrerPolicy="no-referrer"
-        className={`${className} object-cover rounded-full`}
+        className={`${className} object-contain`}
       />
     );
   }

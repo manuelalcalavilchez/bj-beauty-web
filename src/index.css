@@ -120,6 +120,9 @@
 .wordmark-full { flex-direction: column; font-size: 42px; }
 .brand-mark { width: 1.07em; height: 1.07em; }
 .wordmark-full .brand-mark { width: 1.5em; height: 1.5em; }
+.brand-logo { display: block; width: auto; height: 72px; max-width: 220px; object-fit: contain; }
+.brand-logo-full, .site-footer .brand-logo { height: 136px; max-width: min(100%, 220px); }
+.preview-bar .brand-logo { height: 60px; max-width: 100%; }
 .action {
   display: inline-flex; align-items: center; justify-content: center; gap: .7em;
   min-height: 48px; padding: 12px 25px; border-radius: var(--curve);
@@ -145,6 +148,7 @@
 }
 @media (width < 64rem) {
   .nav-inner { min-height: 68px; gap: 4px; }
+  .nav-inner .brand-logo { height: 60px; max-width: min(44vw, 88.4vw - 150px); }
   .wordmark { font-size: clamp(26px, 7.6vw, 34px); }
   .nav-actions { margin-right: -9px; gap: 2px; }
   .nav-actions .action { min-height: 40px; padding: 10px 14px; font-size: 13px; gap: 6px; }

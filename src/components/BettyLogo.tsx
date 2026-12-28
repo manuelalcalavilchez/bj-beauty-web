@@ -1,11 +1,15 @@
 import React from 'react';
 import { renderBeautyIcon } from './BeautyIcons';
+import { readLogo } from '../data/logo';
 
 export function BettyLogo({ logoIcon, variant = 'compact' }: { logoIcon?: string; variant?: 'compact' | 'full' }) {
-  const logo = !logoIcon || logoIcon === '/assets/logo.jpg' ? 'bloom' : logoIcon;
+  const { mark, full } = readLogo(logoIcon);
+  if (full) {
+    return <img src={full} className={`brand-logo brand-logo-${variant}`} alt="Bettynails" />;
+  }
   return (
     <span className={`wordmark wordmark-${variant}`}>
-      {renderBeautyIcon(logo, 'brand-mark')}
+      {renderBeautyIcon(mark, 'brand-mark')}
       <span>Betty<i>nails</i></span>
     </span>
   );

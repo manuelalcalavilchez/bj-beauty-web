@@ -5,6 +5,7 @@ import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT, warnAppointmentNoti
 import { AppearancePanel } from './AppearancePanel';
 import { Hero } from './HomeViewV2';
 import { BettyLogo } from './BettyLogo';
+import { changeLogo, readLogo } from '../data/logo';
 import { StaffControlCenter } from './StaffControlCenter';
 import { GrowthPanel } from './GrowthPanel';
 import { LOGO_ICON_OPTIONS, SERVICE_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
@@ -341,6 +342,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [editingService, setEditingService] = useState<any | null>(null);
   const [editingSpecialist, setEditingSpecialist] = useState<any | null>(null);
   const [editingConfig, setEditingConfig] = useState<SalonConfig>(DEFAULT_CONFIG);
+  const logoFiles = readLogo(editingConfig.logo);
+  const setLogoFiles = (changes: { mark?: string; full?: string }) =>
+    setEditingConfig(prev => ({ ...prev, logo: changeLogo(prev.logo, changes) }));
 
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1072,44 +1076,70 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* ICONOS DEL LOGO Y DE LOS SERVICIOS */}
             <div className="bg-white rounded-3xl border border-[#88213C]/25 p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#401824]">Iconos de la Web (Logo y Servicios)</h2>
+                <h2 className="font-display text-2xl font-bold text-[#401824]">Logo e iconos de la web</h2>
                 <p className="text-xs text-neutral-500 mt-1">
-                  Personaliza el emblema del logo principal y los iconos de cada servicio que ven las clientas en la portada.
+                  Puedes usar el logo completo y el símbolo por separado. Admite PNG, JPG y WebP de hasta 5 MB por archivo. Para conservar la transparencia, elige PNG o WebP.
                 </p>
               </div>
 
               {/* Selector de icono / imagen del Logo */}
               <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 sm:gap-6 items-center p-3 sm:p-5 rounded-2xl bg-[#FFF9F3] border border-[#D7B5A7]/60">
                 <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-[#D7B5A7]/50">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-2">Vista previa Logo</span>
-                  <div className="scale-75 origin-center">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-2">Logo de la web</span>
+                  <div className="max-w-full scale-75 origin-center">
                     <BettyLogo variant="full" logoIcon={editingConfig.logo} />
+                  </div>
+                  <div className="mt-4 flex w-full flex-col items-center gap-2 border-t border-neutral-200 pt-4 text-[#801d38]">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">Símbolo</span>
+                    {renderBeautyIcon(logoFiles.mark, 'w-12 h-12')}
                   </div>
                 </div>
 
                 <div className="space-y-4">
+                  <div className="space-y-2 border-b border-[#D7B5A7]/60 pb-4">
+                    <p className="text-xs font-bold text-[#401824] uppercase">Logo completo</p>
+                    <p className="text-xs text-neutral-600">Si la imagen ya incluye el nombre, súbela aquí. Se mostrará sola en la cabecera y el pie de página.</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#D7B5A7] bg-white px-4 py-2 text-xs font-semibold text-[#401824] cursor-pointer focus-within:ring-2">
+                        <Upload className="w-3.5 h-3.5 text-[#88213C]" />
+                        {logoFiles.full ? 'Cambiar logo completo' : 'Subir logo completo'}
+                        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
+                          onChange={e => {
+                            readIconFile(e.target.files?.[0], full => setLogoFiles({ full }));
+                            e.target.value = '';
+                          }} />
+                      </label>
+                      {logoFiles.full && <button type="button" className="min-h-11 px-2 text-xs font-semibold underline"
+                        onClick={() => setLogoFiles({ full: '' })}>Volver al símbolo con el nombre</button>}
+                    </div>
+                  </div>
+                  <p className="text-xs text-neutral-600">El símbolo aparece en el sello de portada. Si subes una imagen también se usará en la pestaña del navegador.</p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#401824] uppercase">Emblema / Icono del Logo</label>
-                    <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D7B5A7] bg-white text-xs font-semibold text-[#401824] hover:bg-[#FFF9F3] cursor-pointer">
+                    <span className="text-xs font-bold text-[#401824] uppercase">Símbolo sin texto</span>
+                    <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D7B5A7] bg-white text-xs font-semibold text-[#401824] hover:bg-[#FFF9F3] cursor-pointer focus-within:ring-2">
                       <Upload className="w-3.5 h-3.5 text-[#88213C]" />
-                      <span>Subir imagen propia</span>
+                      <span>Subir símbolo</span>
                       <input
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingConfig({ ...editingConfig, logo: url }))}
+                        className="sr-only"
+                        onChange={e => {
+                          readIconFile(e.target.files?.[0], mark => setLogoFiles({ mark }));
+                          e.target.value = '';
+                        }}
                       />
                     </label>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {LOGO_ICON_OPTIONS.map((opt) => {
-                      const active = (editingConfig.logo || 'bloom') === opt.id;
+                      const active = logoFiles.mark === opt.id;
                       return (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => setEditingConfig({ ...editingConfig, logo: opt.id })}
+                          onClick={() => setLogoFiles({ mark: opt.id })}
+                          aria-pressed={active}
                           className={`flex min-h-12 items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
                             active
                               ? 'border-[#88213C] bg-[#FFF9F3] text-[#14101A] ring-1 ring-[#88213C]'
@@ -1126,7 +1156,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                    {isCustomIconImage(editingConfig.logo) ? (
+                    {logoFiles.full || isCustomIconImage(logoFiles.mark) ? (
                       <span className="text-[11px] text-[#761C35] font-semibold">Imagen personalizada seleccionada (pulsa «Guardar Logo» para aplicar).</span>
                     ) : (
                       <span className="text-[11px] text-neutral-500">Pulsa «Guardar Logo» para aplicarlo en la cabecera, portada y pie de página.</span>
@@ -1143,9 +1173,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         const saved = await apiService.updateConfig(payload);
                         if (saved?.success) {
                           setSalonConfig(editingConfig);
-                          alert('Icono del logo actualizado en toda la web.');
+                          alert('Logo y símbolo actualizados en toda la web.');
                         } else {
-                          alert('No se pudo guardar el icono del logo.');
+                          alert('No se pudo guardar el logo.');
                         }
                       }}
                       className="px-4 py-2 bg-[#401824] text-[#FFF9F3] text-xs font-bold uppercase rounded-xl hover:bg-[#761C35] transition-all flex items-center gap-1.5"

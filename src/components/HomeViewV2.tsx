@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { ArrowDown, ArrowUpRight, Clock3, Phone } from 'lucide-react';
 import { apiService, formatPhoneDisplay, SERVICES_UPDATED_EVENT } from '../data/api';
 import type { Website } from '../data/useWebsite';
+import { readLogo } from '../data/logo';
 import { IconWhatsApp, renderBeautyIcon } from './BeautyIcons';
 
 type PublicService = {
@@ -27,7 +28,7 @@ function Seal({ logo }: { logo?: string }) {
       <defs><path id={id} d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
       <text><textPath href={`#${id}`} textLength="273">BETTYNAILS ✦ NAIL STUDIO ✦ </textPath></text>
     </svg>
-    {renderBeautyIcon(logo || 'bloom', 'seal-mark')}
+    {renderBeautyIcon(readLogo(logo).mark, 'seal-mark')}
   </div>;
 }
 
