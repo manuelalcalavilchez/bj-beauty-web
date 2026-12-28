@@ -1,16 +1,15 @@
 import React from 'react';
-import { Eye, Hand, Footprints, Paintbrush, Droplets, Flower2, WandSparkles, Scissors, Gem, Brush, CircleDot, Star, Leaf, Sun, Palette } from 'lucide-react';
+import { Eye, Hand, Footprints, Paintbrush, Droplets, WandSparkles, Scissors, Gem, Brush, CircleDot, Star, Sun, Palette } from 'lucide-react';
+import { BRAND_MARKS } from '../data/brandMarks';
 
 export interface IconProps {
   className?: string;
 }
 
 // Trazos de la colección Bettynails. Se conservan las claves de los servicios guardados.
-export const IconBloom = ({ className }: IconProps) => (
-  <svg viewBox="0 0 48 48" className={className} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
-    {Array.from({ length: 8 }, (_, i) =>
-      <path key={i} transform={`rotate(${i * 45} 24 24)`} d="M24 24C10 8 24-4 28 7Q31 15 24 24Z" />
-    )}
+const brandIcon = (paths: string[]) => ({ className }: IconProps) => (
+  <svg viewBox="0 0 100 100" className={className} aria-hidden="true" fill="currentColor" fillRule="evenodd">
+    {paths.map(path => <path key={path} d={path} />)}
   </svg>
 );
 
@@ -48,7 +47,6 @@ const IconSpaFoot = strokeIcon(<>
   <path d="M12 12L15 25Q15 29 21 29H37C41 29 42 25 36 24L28 22Q22 20 21 8M4 33Q9 30 14 33T24 33T34 33T44 33M9 39Q14 36 19 39T29 39T39 39"/>
   <circle cx="34" cy="13" r="3"/><circle cx="40" cy="7" r="1.5"/>
 </>);
-const IconLotus = strokeIcon(<path d="M24 39C9 39 5 28 4 20Q18 19 24 39Q30 19 44 20C43 28 39 39 24 39ZM16 23Q15 15 24 5Q33 15 32 23M24 17V35"/>);
 const IconDiamond = strokeIcon(<path d="M24 3L40 24L24 45L8 24ZM24 3L30 24L24 45L18 24ZM8 24H40"/>);
 const IconHeartOutline = strokeIcon(<path d="M24 41C19 35 5 28 5 17C5 5 20 5 24 18C28 5 43 5 43 17C43 28 29 35 24 41ZM10 18Q10 14 14 13"/>);
 const IconSparkles = strokeIcon(<path d="M20 6Q21 24 36 25Q21 26 20 43Q19 26 4 25Q19 24 20 6ZM36 4V16M30 10H42M37 34V42M33 38H41"/>);
@@ -62,9 +60,8 @@ export const IconWhatsApp: React.FC<IconProps> = ({ className = '' }) => (
 );
 
 export const LOGO_ICON_OPTIONS = [
-  { id: 'bloom', label: 'Flor Bettynails' },
+  ...Object.entries(BRAND_MARKS).map(([id, { label }]) => ({ id, label })),
   { id: 'nail_polish', label: 'Esmalte' },
-  { id: 'lotus', label: 'Flor de Loto' },
   { id: 'diamond', label: 'Diamante' },
   { id: 'heart', label: 'Corazón' },
   { id: 'sparkles', label: 'Destellos' },
@@ -86,8 +83,8 @@ export const SERVICE_ICON_OPTIONS = [
   { id: 'scissors', label: 'Depilación / Perfilado' },
   { id: 'brush', label: 'Maquillaje' },
   { id: 'droplets', label: 'Hidratación' },
-  { id: 'flower2', label: 'Spa / Bienestar' },
-  { id: 'leaf', label: 'Cuidado natural' },
+  { id: 'french', label: 'Francesa' },
+  { id: 'lacquer', label: 'Pincelada' },
   { id: 'gem', label: 'Servicio premium' },
   { id: 'diamond', label: 'Diamante' },
   { id: 'heart', label: 'Corazón' },
@@ -98,7 +95,7 @@ export const SERVICE_ICON_OPTIONS = [
 ] as const;
 
 const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
-  bloom: IconBloom,
+  ...Object.fromEntries(Object.entries(BRAND_MARKS).map(([key, { paths }]) => [key, brandIcon(paths)])),
   crown: IconCrown,
   tiara: IconTiara,
   brows: IconBrows,
@@ -107,7 +104,6 @@ const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
   nail_polish: IconNailPolish,
   pedicure: IconPedicure,
   spa_foot: IconSpaFoot,
-  lotus: IconLotus,
   diamond: IconDiamond,
   heart: IconHeartOutline,
   sparkles: IconSparkles,
@@ -121,8 +117,8 @@ const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
   scissors: Scissors,
   brush: Brush,
   droplets: Droplets,
-  flower2: Flower2,
-  leaf: Leaf,
+  flower2: Droplets,
+  leaf: Hand,
   gem: Gem,
   star: Star,
   sun: Sun,

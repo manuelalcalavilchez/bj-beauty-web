@@ -132,7 +132,7 @@ const DEFAULT_CONFIG: SalonConfig = {
   address: '',
   hours: '',
   whatsapp: '',
-  logo: 'bloom',
+  logo: 'monogram',
   coverPhoto: '',
   calendarPublic: true,
   workingHours: DEFAULT_WORKING_HOURS,
@@ -281,7 +281,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         const loaded: SalonConfig = {
           ...DEFAULT_CONFIG,
           ...config,
-          logo: !config.logo || config.logo === '/assets/logo.jpg' ? 'bloom' : config.logo,
+          logo: !config.logo || config.logo === '/assets/logo.jpg' ? 'monogram' : config.logo,
           calendarPublic: config.calendarPublic !== 0,
           workingHours: (() => { const configured = parseArray(config.workingHours); return configured.length ? configured : DEFAULT_WORKING_HOURS; })(),
           blockedSlots: parseArray(config.blockedSlots),

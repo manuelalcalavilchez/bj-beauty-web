@@ -23,12 +23,13 @@ type Props = { site: Website; scrollToServices: boolean; onBookService: (service
 
 function Seal({ logo }: { logo?: string }) {
   const id = useId();
-  return <div className="seal" aria-hidden="true">
+  const { mark } = readLogo(logo);
+  return <div className="seal" data-monogram={mark === 'monogram' || undefined} aria-hidden="true">
     <svg viewBox="0 0 120 120">
       <defs><path id={id} d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
       <text><textPath href={`#${id}`} textLength="273">BETTYNAILS ✦ NAIL STUDIO ✦ </textPath></text>
     </svg>
-    {renderBeautyIcon(readLogo(logo).mark, 'seal-mark')}
+    {renderBeautyIcon(mark, 'seal-mark')}
   </div>;
 }
 

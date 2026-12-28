@@ -120,6 +120,18 @@
 .wordmark-full { flex-direction: column; font-size: 42px; }
 .brand-mark { width: 1.07em; height: 1.07em; }
 .wordmark-full .brand-mark { width: 1.5em; height: 1.5em; }
+.wordmark[data-mark] { gap: .32em; }
+.wordmark[data-mark="monogram"] > span {
+  font: 650 .67em/1 var(--serif); text-transform: uppercase; letter-spacing: .075em;
+}
+.wordmark[data-mark="monogram"] i { margin-left: .14em; font-style: normal; font-weight: inherit; }
+.wordmark[data-mark="monogram"] .brand-mark { width: 1.23em; height: 1.23em; }
+.wordmark[data-mark="french"] > span { font: 720 .84em/1 var(--sans); letter-spacing: -.075em; }
+.wordmark[data-mark="french"] i { font-weight: 350; font-style: normal; }
+.wordmark[data-mark="lacquer"] > span { font: italic 700 1.16em/.95 var(--serif); letter-spacing: -.06em; }
+.wordmark[data-mark="lacquer"] i { font-weight: inherit; }
+.wordmark-full[data-mark] { font-size: 34px; }
+.wordmark-full[data-mark] .brand-mark { width: 2em; height: 2em; }
 .brand-logo { display: block; width: auto; height: 72px; max-width: 220px; object-fit: contain; }
 .brand-logo-full, .site-footer .brand-logo { height: 136px; max-width: min(100%, 220px); }
 .preview-bar .brand-logo { height: 60px; max-width: 100%; }
@@ -142,6 +154,14 @@
 .nav-links > :is(:hover, [aria-current]) { color: var(--accent); border-color: currentColor; }
 .nav-actions { gap: 6px; }
 .nav-actions .action { min-height: 44px; font-size: 14px; padding: 12px 23px; }
+[data-theme="classic"] :is(.top-bar, .preview-bar):has(.wordmark[data-mark="monogram"]) {
+  --paper: #311b18; --accent: #f9e3be; --line: #604336;
+  background: var(--paper); color: #fffaf6;
+}
+[data-theme="classic"] .top-bar:has([data-mark="monogram"]) .nav-actions .solid { color: #311b18; }
+[data-theme="classic"] .top-bar:has([data-mark="monogram"]) :focus-visible { outline-color: #f9e3be; }
+[data-theme="classic"] .seal[data-monogram] { color: #f9e3be; background: #311b18; }
+[data-theme="classic"] .site-footer .wordmark[data-mark="monogram"] { color: #311b18; }
 @media (min-width: 64rem) {
   .nav-links > a { display: none; }
   .nav-links > button { display: flex; }
@@ -150,6 +170,8 @@
   .nav-inner { min-height: 68px; gap: 4px; }
   .nav-inner .brand-logo { height: 60px; max-width: min(44vw, 88.4vw - 150px); }
   .wordmark { font-size: clamp(26px, 7.6vw, 34px); }
+  .nav-inner .wordmark[data-mark="monogram"] { font-size: clamp(19px, 6.7vw, 32px); }
+  .nav-inner .wordmark[data-mark="lacquer"] { font-size: clamp(20px, 7.2vw, 34px); }
   .nav-actions { margin-right: -9px; gap: 2px; }
   .nav-actions .action { min-height: 40px; padding: 10px 14px; font-size: 13px; gap: 6px; }
   .nav-links { display: none; }

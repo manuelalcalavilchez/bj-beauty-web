@@ -162,7 +162,7 @@ test('migra el nombre antiguo de salón sin perder su configuración', async () 
 test('actualiza la marca y mantiene los contactos independientes del salón', async () => {
   const config = await (await fetch(baseUrl + '/api/config')).json();
   assert.equal(config.name, 'Bettynails');
-  assert.equal(config.logo, 'bloom');
+  assert.equal(config.logo, 'monogram');
   assert.equal(config.phone, '600 000 042');
   assert.equal(config.whatsapp, '34600000043');
   const catalog = await (await api('/api/integrations/n8n/catalog')).json();

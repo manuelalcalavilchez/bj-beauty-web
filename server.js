@@ -82,7 +82,9 @@ async function updateSalonBrand() {
           if (field === 'key' || typeof value !== 'string') continue;
           let next;
           if (field === 'logo') {
-            next = !value || value === '/assets/logo.jpg' || previousBrand.test(row.name) ? 'bloom' : value;
+            next = !value || value === '/assets/logo.jpg' || previousBrand.test(row.name)
+              || (row.name === 'Bettynails' && ['bloom', 'lotus', 'flower2', 'leaf'].includes(value))
+              ? 'monogram' : value;
           } else if (['instagramSource', 'email', 'legalEmail'].includes(field) || /_url$|_handle$/.test(row.key)) {
             // No inventar cuentas, enlaces ni buzones de destino para la nueva marca.
             next = refreshPublicText(value) === value ? value : '';
@@ -754,7 +756,7 @@ const initDatabase = async () => {
           'Estética y Bienestar · Diseño y laminado de cejas · Manicura · Pedicura · Tu belleza, nuestra pasión',
           '', '', '',
           'Lunes a sábado · 09:00–13:00 y 17:00–20:00',
-          'bloom', '', '#401824', '#88213C', '#FFFAF6', '',
+          'monogram', '', '#401824', '#88213C', '#FFFAF6', '',
           1, JSON.stringify(defaultHours), JSON.stringify([]), JSON.stringify([]),
           JSON.stringify([]),
           JSON.stringify([]),
