@@ -444,9 +444,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const changeServicePhoto = async (id: string, icon: string) => {
     const saved = await apiService.updateServicePhoto(id, icon);
-    if (!saved?.success) return alert(saved?.error || 'No se pudo actualizar la foto.');
+    if (!saved?.success) {
+      alert(saved?.error || 'No se pudo actualizar la foto.');
+      return false;
+    }
     setServices(prev => prev.map(s => s.id === id ? { ...s, icon } : s));
     setEditingService((prev: any) => prev?.id === id ? { ...prev, icon } : prev);
+    return true;
   };
 
   const addService = async () => {
@@ -1186,9 +1190,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-[#401824] uppercase tracking-wider">Fotos de los servicios</h3>
-                <p className="text-xs text-neutral-600">Elige una foto del catálogo o sube una propia en horizontal. El cambio se publica al instante en la portada y en la reserva.</p>
+                <p className="text-sm text-neutral-600">Puedes subir una foto propia o elegir una del catálogo. El cambio se publica al instante en la portada y en la reserva.</p>
                 {!services.length && <p className="text-xs text-neutral-500">No hay servicios activos.</p>}
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="divide-y divide-neutral-200 border-y border-neutral-200">
                   {services.map(svc => <ServicePhotoPicker key={svc.id} service={svc}
                     onChange={icon => changeServicePhoto(svc.id, icon)} />)}
                 </div>

@@ -1,5 +1,4 @@
 import React from 'react';
-import { HeartIcon, DiamondIcon, SparkleIcon, CrownSimpleIcon } from '@phosphor-icons/react';
 export { WhatsappLogoIcon as IconWhatsApp } from '@phosphor-icons/react';
 import { BRAND_MARKS, DEFAULT_MARK } from '../data/brandMarks';
 
@@ -13,23 +12,9 @@ const brandIcon = (paths: string[]) => ({ className }: IconProps) => (
   </svg>
 );
 
-export const LOGO_ICON_OPTIONS = [
-  ...Object.entries(BRAND_MARKS).map(([id, { label }]) => ({ id, label })),
-  { id: 'nail_polish', label: 'Esmalte' },
-  { id: 'diamond', label: 'Diamante' },
-  { id: 'heart', label: 'Corazón' },
-  { id: 'sparkles', label: 'Destellos' },
-] as const;
+export const LOGO_ICON_OPTIONS = Object.entries(BRAND_MARKS).map(([id, { label }]) => ({ id, label }));
 
-const ICON_COMPONENTS: Record<string, React.ComponentType<IconProps>> = {
-  ...Object.fromEntries(Object.entries(BRAND_MARKS).map(([key, { paths }]) => [key, brandIcon(paths)])),
-  crown: CrownSimpleIcon,
-  tiara: CrownSimpleIcon,
-  nail_polish: brandIcon(BRAND_MARKS.lacquer.paths),
-  diamond: DiamondIcon,
-  heart: HeartIcon,
-  sparkles: SparkleIcon,
-};
+const ICON_COMPONENTS = Object.fromEntries(Object.entries(BRAND_MARKS).map(([key, { paths }]) => [key, brandIcon(paths)]));
 
 export const isCustomIconImage = (iconKey?: string): boolean => {
   const v = String(iconKey || '').trim();
