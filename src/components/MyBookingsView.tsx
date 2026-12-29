@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { CalendarPlus, Search, XCircle, Lock, Loader2, AlertCircle } from 'lucide-react';
+import {
+  CalendarPlusIcon as CalendarPlus,
+  MagnifyingGlassIcon as Search,
+  XCircleIcon as XCircle,
+  LockSimpleIcon as Lock,
+  CircleNotchIcon as Loader2,
+  WarningCircleIcon as AlertCircle
+} from '@phosphor-icons/react';
 import { apiService } from '../data/api';
 
 type CancellationRequest = { id: string; status: string; reason?: string; createdAt: string; decidedAt?: string; decisionNotes?: string };

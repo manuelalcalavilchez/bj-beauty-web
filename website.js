@@ -9,6 +9,30 @@ export const THEMES = [
 export const DEFAULT_THEME = THEMES[0].id;
 export const isTheme = value => THEMES.some(theme => theme.id === value);
 
+// Las fotos se eligen por servicio. El catálogo anterior guardaba un identificador de icono.
+export const TREATMENT_PHOTOS = [
+  { id: 'cejas', label: 'Cejas' },
+  { id: 'manicura', label: 'Manicura' },
+  { id: 'pedicura', label: 'Pedicura' },
+  { id: 'esmaltes', label: 'Esmaltes' },
+];
+
+export function treatmentPhotoId(value, category) {
+  const manual = TREATMENT_PHOTOS.find(photo => value === 'photo:' + photo.id);
+  if (manual) return manual.id;
+  if (TREATMENT_PHOTOS.some(photo => photo.id === category)) return category;
+  if (['brows', 'brows_arch', 'eye'].includes(value)) return 'cejas';
+  if (['manicure', 'hand', 'french'].includes(value)) return 'manicura';
+  if (['pedicure', 'footprints', 'spa_foot'].includes(value)) return 'pedicura';
+  return 'esmaltes';
+}
+
+export function validTreatmentPhoto(value) {
+  if (typeof value !== 'string' || value.length > 2000000) return false;
+  return value === '' || TREATMENT_PHOTOS.some(photo => value === 'photo:' + photo.id)
+    || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value);
+}
+
 export const SITE_CONTENT_DEFAULTS = {
   web_theme: DEFAULT_THEME,
   hero_kicker: 'Estudio de uñas y cejas',

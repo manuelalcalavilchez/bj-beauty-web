@@ -419,6 +419,21 @@ export const apiService = {
     }
   },
 
+  async updateServicePhoto(id: string, photo: string) {
+    try {
+      const res = await apiFetch(`${API_BASE}/services/${encodeURIComponent(id)}/photo`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photo })
+      });
+      const data = await res.json();
+      if (res.ok && data?.success) window.dispatchEvent(new Event(SERVICES_UPDATED_EVENT));
+      return data;
+    } catch {
+      return { error: 'No se pudo conectar con el servidor.' };
+    }
+  },
+
   async updateService(id: string, service: any) {
     try {
       const res = await apiFetch(`${API_BASE}/services/${id}`, {

@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, CalendarHeart, Menu, X, Store, LayoutGrid, KeyRound, Phone } from 'lucide-react';
+import {
+  CalendarPlusIcon as CalendarDays,
+  CalendarCheckIcon as CalendarHeart,
+  ListIcon as Menu,
+  XIcon as X,
+  HouseIcon as Store,
+  SquaresFourIcon as LayoutGrid,
+  UserCircleIcon as KeyRound,
+  PhoneIcon as Phone
+} from '@phosphor-icons/react';
 import { BettyLogo } from './BettyLogo';
 import { IconWhatsApp } from './BeautyIcons';
 import { formatPhoneDisplay } from '../data/api';
@@ -40,7 +49,7 @@ export function Navbar({ activeTab, setActiveTab, bookingCount, site }: NavbarPr
       <nav className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Navegación principal" id="site-nav">
         {links.map(({ id, title, icon: Icon }) => (
           <button key={id} onClick={() => go(id)} aria-current={activeTab === id ? 'page' : undefined}>
-            <Icon size={17} className={id === 'admin' ? '' : 'lg:hidden'} />
+            <Icon size={18} weight={activeTab === id ? 'fill' : 'regular'} />
             {title}{id === 'mybookings' && bookingCount > 0 && ` (${bookingCount})`}
           </button>
         ))}
@@ -50,7 +59,7 @@ export function Navbar({ activeTab, setActiveTab, bookingCount, site }: NavbarPr
       <div className="nav-actions">
         <button className="action solid" onClick={() => go('booking')}><CalendarDays size={17} />Reservar</button>
         <button className="size-11 grid place-items-center lg:hidden" aria-controls="site-nav" aria-expanded={open} aria-label={open ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setOpen(!open)}>
-          {open ? <X /> : <Menu />}
+          {open ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
     </div>

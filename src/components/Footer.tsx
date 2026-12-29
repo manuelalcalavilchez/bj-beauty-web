@@ -1,5 +1,10 @@
 import React from 'react';
-import { Facebook, Instagram, Music2, Phone } from 'lucide-react';
+import {
+  FacebookLogoIcon as Facebook,
+  InstagramLogoIcon as Instagram,
+  TiktokLogoIcon as Music2,
+  PhoneIcon as Phone
+} from '@phosphor-icons/react';
 import { IconWhatsApp } from './BeautyIcons';
 import { BettyLogo } from './BettyLogo';
 import { LegalAndCookies } from './LegalAndCookies';

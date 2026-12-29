@@ -191,6 +191,32 @@ test('solo Staff puede publicar uno de los cinco estilos sin modificar contenido
   assert.equal(await dbGet(db, "SELECT value FROM site_content WHERE key='web_theme'"), undefined);
 });
 
+test('solo Staff puede cambiar la foto sin modificar el resto del servicio', async () => {
+  const load = () => dbGet(db, 'SELECT * FROM services WHERE active=1 ORDER BY id LIMIT 1');
+  const initial = await load();
+  const headers = { 'Content-Type': 'application/json' };
+  const change = (photo, id = initial.id) => fetch(baseUrl + '/api/services/' + encodeURIComponent(id) + '/photo', {
+    method: 'PATCH', headers, body: JSON.stringify({ photo, price: -1 })
+  });
+  assert.equal((await change('photo:cejas')).status, 401);
+  const login = await fetch(baseUrl + '/api/staff/login', { method: 'POST', headers, body: JSON.stringify({ pin: staffPin }) });
+  headers.Authorization = 'Bearer ' + (await login.json()).token;
+  assert.equal((await change('photo:inventada')).status, 400);
+  assert.equal((await change('photo:cejas', 'inexistente')).status, 404);
+  assert.deepEqual(await load(), initial);
+  try {
+    for (const icon of ['photo:pedicura', 'data:image/webp;base64,QUJD', '']) {
+      assert.equal((await change(icon)).status, 200);
+      const current = await load();
+      assert.deepEqual(current, { ...initial, icon, updatedAt: current.updatedAt });
+      const visible = await (await fetch(baseUrl + '/api/services')).json();
+      assert.equal(visible.find(s => s.id === initial.id).icon, icon);
+    }
+  } finally {
+    await dbRun(db, 'UPDATE services SET icon=?, updatedAt=? WHERE id=?', [initial.icon, initial.updatedAt, initial.id]);
+  }
+});
+
 test('migra exactamente el catálogo demo y conserva los días deshabilitados y la aprobación', async () => {
   assert.deepEqual(demoMigration.prices.map(({duration,price,approvalRequired})=>({duration,price,approvalRequired})),
     Array(3).fill({duration:60,price:20,approvalRequired:null}));

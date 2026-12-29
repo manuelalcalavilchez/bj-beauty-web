@@ -188,7 +188,7 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 64px;
     color: var(--muted); font-size: 11px; font-weight: 600; gap: 4px;
   }
-  .bottom-nav svg { width: 21px; height: 21px; stroke-width: 1.65; }
+  .bottom-nav svg { width: 23px; height: 23px; }
   .bottom-nav [aria-current] { color: var(--accent); font-weight: 800; }
   .bottom-nav .nav-book { color: white; background: var(--accent); margin: 5px 0; min-height: 54px; border-radius: 15px; }
   .bottom-safe { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)); }
@@ -255,7 +255,29 @@
   border: 1px solid var(--line); border-radius: var(--corners); background: color-mix(in srgb,var(--tint) 27%,var(--paper));
   padding: clamp(20px,2.1vw,36px); transition: border-color .2s, background .2s; overflow-wrap: anywhere;
 }
-.treatment-icon { color: var(--accent); }
+.treatment-grid { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 680px) {
+  .treatment-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 1024px) {
+  .treatment-grid:has(> :nth-child(3):last-child), .treatment-grid:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (min-width: 1180px) {
+  .treatment-grid:has(> :nth-child(4)) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+.treatment.service-card { align-items: stretch; padding: 0; gap: 0; overflow: hidden; }
+.service-picture { display: block; overflow: hidden; background: var(--tint); aspect-ratio: 3 / 2; }
+.service-picture img { width: 100%; height: 100%; object-fit: cover; }
+.service-card .service-body {
+  padding: clamp(18px,1.5vw,26px); flex: 1; display: flex; flex-direction: column; gap: 12px;
+}
+.service-card .service-arrow { top: 14px; right: 14px; background: var(--paper); width: 36px; height: 36px; }
+.service-card .duration svg { flex: none; }
+.service-card .duration strong { text-align: right; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .service-picture img { transition: transform .4s ease; }
+  .service-card:hover .service-picture img { transform: scale(1.04); }
+}
 .treatment .service-name, .treatment h3 { font: 650 clamp(25px,2.1vw,36px)/1.1 var(--display); letter-spacing: -.025em; }
 .treatment .detail { flex: 1; }
 .duration {

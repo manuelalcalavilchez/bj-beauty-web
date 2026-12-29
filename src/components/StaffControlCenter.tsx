@@ -1,5 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, Palette, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ClipboardList, FileText, Image, Plus, Settings2, ShoppingBag, Trash2, UserRound, Users, X } from 'lucide-react';
+import {
+  ChartLineUpIcon as Activity,
+  PaletteIcon as Palette,
+  CalendarPlusIcon as CalendarDays,
+  CheckIcon as Check,
+  CaretLeftIcon as ChevronLeft,
+  CaretRightIcon as ChevronRight,
+  ClockIcon as Clock3,
+  ClipboardTextIcon as ClipboardList,
+  FileTextIcon as FileText,
+  ImageSquareIcon as Image,
+  PlusIcon as Plus,
+  SlidersHorizontalIcon as Settings2,
+  ShoppingBagIcon as ShoppingBag,
+  TrashIcon as Trash2,
+  UserIcon as UserRound,
+  UsersIcon as Users,
+  XIcon as X
+} from '@phosphor-icons/react';
 import { Appointment } from '../types';
 import { apiService, warnAppointmentNotifications } from '../data/api';
 

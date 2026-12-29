@@ -1,5 +1,39 @@
 import React, { useState, useEffect } from 'react';
-import { Palette, Activity, Calendar, Users, CheckCircle2, Clock, XCircle, Phone, Sparkles, Filter, Plus, Eye, BookmarkPlus, Lock, LogOut, Settings, Image, FileText, Trash2, Edit2, Save, X, RotateCcw, Search, Receipt, Printer, UserPlus, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  PaletteIcon as Palette,
+  ChartLineUpIcon as Activity,
+  CalendarBlankIcon as Calendar,
+  UsersIcon as Users,
+  CheckCircleIcon as CheckCircle2,
+  ClockIcon as Clock,
+  XCircleIcon as XCircle,
+  PhoneIcon as Phone,
+  MegaphoneSimpleIcon,
+  SquaresFourIcon,
+  UserCircleIcon,
+  AddressBookIcon,
+  FunnelIcon as Filter,
+  PlusIcon as Plus,
+  EyeIcon as Eye,
+  BookmarkSimpleIcon as BookmarkPlus,
+  LockSimpleIcon as Lock,
+  SignOutIcon as LogOut,
+  GearSixIcon as Settings,
+  ImageSquareIcon as Image,
+  FileTextIcon as FileText,
+  TrashIcon as Trash2,
+  PencilSimpleIcon as Edit2,
+  FloppyDiskIcon as Save,
+  XIcon as X,
+  ArrowCounterClockwiseIcon as RotateCcw,
+  MagnifyingGlassIcon as Search,
+  ReceiptIcon as Receipt,
+  PrinterIcon as Printer,
+  UserPlusIcon as UserPlus,
+  UploadSimpleIcon as Upload,
+  CaretLeftIcon as ChevronLeft,
+  CaretRightIcon as ChevronRight
+} from '@phosphor-icons/react';
 import { Appointment, CustomDesign, NailCatalogStyle } from '../types';
 import { apiService, staffSession, STAFF_UNAUTHORIZED_EVENT, warnAppointmentNotifications } from '../data/api';
 import { AppearancePanel } from './AppearancePanel';
@@ -8,7 +42,9 @@ import { BettyLogo } from './BettyLogo';
 import { changeLogo, readLogo } from '../data/logo';
 import { StaffControlCenter } from './StaffControlCenter';
 import { GrowthPanel } from './GrowthPanel';
-import { LOGO_ICON_OPTIONS, SERVICE_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
+import { LOGO_ICON_OPTIONS, isCustomIconImage, renderBeautyIcon } from './BeautyIcons';
+import { ServicePhoto, ServicePhotoPicker } from './ServicePhoto';
+import { readImage } from '../data/readImage';
 
 // La autenticación Staff se valida en el servidor (POST /api/staff/login). Aquí solo se guarda el token de sesión.
 
@@ -406,50 +442,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  // Normaliza iconos personalizados a WebP de 512 px para ahorrar SQLite y ancho de banda móvil.
-  const readIconFile = (file: File | undefined, onLoad: (dataUrl: string) => void) => {
-    if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      alert('Usa una imagen PNG, JPG o WebP.');
-      return;
-    }
-    if (file.size > 5000000) {
-      alert('La imagen original no debe superar 5 MB.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => alert('No se pudo leer la imagen. Prueba con otro archivo.');
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') return;
-      const image = document.createElement("img");
-      image.onerror = () => alert('El archivo no contiene una imagen válida.');
-      image.onload = () => {
-        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const context = canvas.getContext('2d');
-        if (!context) { alert('No se pudo procesar la imagen en este dispositivo.'); return; }
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const webp = canvas.toDataURL('image/webp', 0.82);
-        onLoad(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'));
-      };
-      image.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleQuickServiceIconChange = async (svc: any, nextIcon: string) => {
-    const updated = { ...svc, icon: nextIcon };
-    const saved = await apiService.updateService(svc.id, updated);
-    if (saved?.success) {
-      setServices(prev => prev.map(s => s.id === svc.id ? updated : s));
-      if (editingService?.id === svc.id) {
-        setEditingService(updated);
-      }
-    } else {
-      alert('No se pudo actualizar el icono del servicio.');
-    }
+  const changeServicePhoto = async (id: string, icon: string) => {
+    const saved = await apiService.updateServicePhoto(id, icon);
+    if (!saved?.success) return alert(saved?.error || 'No se pudo actualizar la foto.');
+    setServices(prev => prev.map(s => s.id === id ? { ...s, icon } : s));
+    setEditingService((prev: any) => prev?.id === id ? { ...prev, icon } : prev);
   };
 
   const addService = async () => {
@@ -462,7 +459,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       shortDescription: '',
       longDescription: '',
       category: 'diseno_personalizado',
-      icon: 'sparkles',
+      icon: '',
       featured: false,
       approvalRequired: null,
       sortOrder: services.length + 1,
@@ -480,7 +477,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       id: `sp${Date.now()}`,
       name: 'Nueva especialista',
       role: 'Esteticista',
-      photo: '💅',
+      photo: '',
       description: ''
     };
     const saved = await apiService.createSpecialist(newSpecialist);
@@ -699,16 +696,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 sm:gap-2 mb-4 sm:mb-6">
           {[
             { id: 'cabina', label: 'Centro de control', icon: Activity },
-            { id: 'growth', label: 'Ofertas y campañas', icon: Sparkles },
+            { id: 'growth', label: 'Ofertas y campañas', icon: MegaphoneSimpleIcon },
             { id: 'apariencia', label: 'Apariencia', icon: Palette },
             { id: 'config', label: 'Configuración', icon: Settings },
             { id: 'contenidos', label: 'Contenidos', icon: FileText },
             { id: 'galeria', label: 'Galería', icon: Image },
-            { id: 'servicios', label: 'Servicios', icon: Sparkles },
+            { id: 'servicios', label: 'Servicios', icon: SquaresFourIcon },
             { id: 'especialistas', label: 'Especialistas', icon: Users },
             { id: 'requests', label: 'Solicitudes', icon: BookmarkPlus },
             { id: 'cancellations', label: 'Cancelaciones', icon: XCircle },
-            { id: 'crm', label: 'CRM', icon: Users },
+            { id: 'crm', label: 'CRM', icon: AddressBookIcon },
             { id: 'agenda', label: 'Citas', icon: Calendar }
           ].map(tab => {
             const Icon = tab.icon;
@@ -1073,10 +1070,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
-            {/* ICONOS DEL LOGO Y DE LOS SERVICIOS */}
+            {/* LOGO Y FOTOS */}
             <div className="bg-white rounded-3xl border border-[#88213C]/25 p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#401824]">Logo e iconos de la web</h2>
+                <h2 className="font-display text-2xl font-bold text-[#401824]">Logo y fotos de los servicios</h2>
                 <p className="text-xs text-neutral-500 mt-1">
                   Puedes usar el logo completo y el símbolo por separado. Admite PNG, JPG y WebP de hasta 5 MB por archivo. Para conservar la transparencia, elige PNG o WebP.
                 </p>
@@ -1105,7 +1102,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {logoFiles.full ? 'Cambiar logo completo' : 'Subir logo completo'}
                         <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
                           onChange={e => {
-                            readIconFile(e.target.files?.[0], full => setLogoFiles({ full }));
+                            readImage(e.target.files?.[0], full => setLogoFiles({ full }));
                             e.target.value = '';
                           }} />
                       </label>
@@ -1124,7 +1121,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         accept="image/png,image/jpeg,image/webp"
                         className="sr-only"
                         onChange={e => {
-                          readIconFile(e.target.files?.[0], mark => setLogoFiles({ mark }));
+                          readImage(e.target.files?.[0], mark => setLogoFiles({ mark }));
                           e.target.value = '';
                         }}
                       />
@@ -1187,80 +1184,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              {/* Selector rápido de iconos de servicios */}
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-[#401824] uppercase tracking-wider">Iconos de los Servicios</h3>
-                  <span className="text-[11px] text-neutral-500">Los cambios en servicios se aplican al instante</span>
+                <h3 className="text-xs font-bold text-[#401824] uppercase tracking-wider">Fotos de los servicios</h3>
+                <p className="text-xs text-neutral-600">Elige una foto del catálogo o sube una propia en horizontal. El cambio se publica al instante en la portada y en la reserva.</p>
+                {!services.length && <p className="text-xs text-neutral-500">No hay servicios activos.</p>}
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {services.map(svc => <ServicePhotoPicker key={svc.id} service={svc}
+                    onChange={icon => changeServicePhoto(svc.id, icon)} />)}
                 </div>
-
-                {services.length === 0 ? (
-                  <p className="text-xs text-neutral-500">No hay servicios activos.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {services.map((svc) => {
-                      const currentIcon = svc.icon || '';
-                      return (
-                        <div key={svc.id} className="p-3 sm:p-4 rounded-2xl border border-neutral-200 bg-neutral-50/50 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                              <span className="w-11 h-11 rounded-full bg-[#F3D5C9]/60 border border-[#D7B5A7] flex items-center justify-center text-[#14101A] overflow-hidden shrink-0">
-                                {renderBeautyIcon(currentIcon, 'w-6 h-6', svc.category)}
-                              </span>
-                              <div>
-                                <p className="text-sm font-bold text-[#14101A]">{svc.name}</p>
-                                <p className="text-[11px] text-neutral-500">Categoría: {svc.category || 'general'}</p>
-                              </div>
-                            </div>
-                            <label className="inline-flex min-h-11 w-full sm:w-auto justify-center items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#401824] hover:bg-[#FFF9F3] cursor-pointer">
-                              <Upload className="w-3.5 h-3.5 text-[#88213C]" />
-                              <span>Subir icono personalizado</span>
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                className="hidden"
-                                onChange={(e) => readIconFile(e.target.files?.[0], (url) => handleQuickServiceIconChange(svc, url))}
-                              />
-                            </label>
-                            {isCustomIconImage(currentIcon) && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickServiceIconChange(svc, '')}
-                                className="min-h-11 w-full sm:w-auto rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
-                              >
-                                Usar icono automático
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                            {SERVICE_ICON_OPTIONS.map((opt) => {
-                              const isSelected = currentIcon === opt.id || (!currentIcon && renderBeautyIcon('', '', svc.category) && opt.id === (svc.category === 'manicura' ? 'manicure' : svc.category === 'pedicura' ? 'pedicure' : svc.category === 'cejas' ? 'brows' : 'sparkles'));
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  title={opt.label}
-                                  onClick={() => handleQuickServiceIconChange(svc, opt.id)}
-                                  className={`flex min-h-12 items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs font-medium transition-colors ${
-                                    isSelected
-                                      ? 'border-[#88213C] bg-[#FFF9F3] text-[#14101A] font-semibold'
-                                      : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#D7B5A7]'
-                                  }`}
-                                >
-                                  <span className="w-4 h-4 flex items-center justify-center">
-                                    {renderBeautyIcon(opt.id, 'w-4 h-4')}
-                                  </span>
-                                  <span className="leading-tight">{opt.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -1515,59 +1446,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <option value="direct">Confirmar automáticamente</option>
                                 </select>
                               </label>
-                              <div className="p-2.5 rounded-xl bg-[#FFF9F3] border border-[#D7B5A7]/60 space-y-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-bold text-[#401824] uppercase">Icono del servicio</span>
-                                  <label className="inline-flex items-center gap-1 px-2 py-1 rounded border border-neutral-300 bg-white text-[10px] font-semibold cursor-pointer hover:bg-[#FFF9F3]">
-                                    <Upload className="w-3 h-3 text-[#88213C]" />
-                                    <span>Subir imagen</span>
-                                    <input
-                                      type="file"
-                                      accept="image/png,image/jpeg,image/webp"
-                                      className="hidden"
-                                      onChange={(e) => readIconFile(e.target.files?.[0], (url) => setEditingService({ ...editingService, icon: url }))}
-                                    />
-                                  </label>
-                                </div>
-                                <div className="mb-2 flex items-center gap-3 rounded-xl border border-[#D7B5A7]/60 bg-white p-3">
-                                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FFF9F3] text-[#761C35]">
-                                    {renderBeautyIcon(editingService.icon, 'w-7 h-7', editingService.category)}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Vista previa</p>
-                                    <p className="truncate text-xs font-semibold text-[#401824]">
-                                      {SERVICE_ICON_OPTIONS.find(opt => opt.id === editingService.icon)?.label || (isCustomIconImage(editingService.icon) ? 'Imagen personalizada' : 'Icono automático')}
-                                    </p>
-                                  </div>
-                                  <button type="button" onClick={() => setEditingService({ ...editingService, icon: '' })} className="ml-auto rounded-lg px-2 py-1 text-[10px] font-semibold text-neutral-500 hover:bg-neutral-100">Por categoría</button>
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                  {SERVICE_ICON_OPTIONS.map((opt) => {
-                                    const active = (editingService.icon || '') === opt.id;
-                                    return (
-                                      <button
-                                        key={opt.id}
-                                        type="button"
-                                        title={opt.label}
-                                        aria-pressed={active}
-                                        onClick={() => setEditingService({ ...editingService, icon: opt.id })}
-                                        className={`flex min-h-[58px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${active ? 'border-[#88213C] bg-[#FFF9F3] text-[#401824] ring-1 ring-[#88213C]/30' : 'border-neutral-200 bg-white text-neutral-600 hover:border-[#D7B5A7] hover:bg-[#FFF9F3]'}`}
-                                      >
-                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF9F3] text-[#761C35]">
-                                          {renderBeautyIcon(opt.id, 'w-5 h-5')}
-                                        </span>
-                                        <span className="text-[10px] font-semibold leading-tight">{opt.label}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
+                              <ServicePhotoPicker service={editingService}
+                                onChange={icon => setEditingService((prev: any) => prev?.id === svc.id ? { ...prev, icon } : prev)} />
                             </div>
                           ) : (
                             <div className="flex items-center gap-3">
-                              <span className="w-9 h-9 rounded-full bg-[#F3D5C9]/60 border border-[#D7B5A7] flex items-center justify-center text-[#14101A] overflow-hidden shrink-0">
-                                {renderBeautyIcon(svc.icon, 'w-5 h-5', svc.category)}
-                              </span>
+                              <ServicePhoto service={svc} className="w-16 shrink-0 aspect-[3/2] object-cover rounded-lg" />
                               <span className="font-semibold text-[#401824]">{svc.name}</span>
                             </div>
                           )}
@@ -1626,12 +1510,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           ) : (
                             <>
                               <button
+                                aria-label={`Editar ${svc.name}`}
                                 onClick={() => setEditingService(svc)}
                                 className="px-2 py-1 bg-neutral-100 text-[#401824] rounded text-[10px] font-bold hover:bg-neutral-200"
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
                               <button
+                                aria-label={`Desactivar ${svc.name}`}
                                 onClick={async () => {
                                   const deleted = await apiService.deleteService(svc.id);
                                   if (deleted?.success) setServices(prev => prev.filter(s => s.id !== svc.id));
@@ -1672,7 +1558,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex h-20 items-center justify-center text-4xl text-center mb-3">
                     {String(spec.photo || '').startsWith('data:image/') || /^https?:\/\//i.test(String(spec.photo || ''))
                       ? <img src={spec.photo} alt="" className="h-20 w-20 rounded-full border border-[#D7B5A7] object-cover" />
-                      : <span>{spec.photo || '💅'}</span>}
+                      : spec.photo && spec.photo !== '💅' ? <span>{spec.photo}</span> : <UserCircleIcon size={64} />}
                   </div>
                   {editingSpecialist?.id === spec.id ? (
                     <div className="space-y-3">

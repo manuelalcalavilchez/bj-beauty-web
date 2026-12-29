@@ -1,5 +1,11 @@
+import { ServicePhoto } from './ServicePhoto';
 import React, { useEffect, useId, useState } from 'react';
-import { ArrowDown, ArrowUpRight, Clock3, Phone } from 'lucide-react';
+import {
+  ArrowDownIcon as ArrowDown,
+  ArrowUpRightIcon as ArrowUpRight,
+  ClockIcon as Clock3,
+  PhoneIcon as Phone
+} from '@phosphor-icons/react';
 import { apiService, formatPhoneDisplay, SERVICES_UPDATED_EVENT } from '../data/api';
 import type { Website } from '../data/useWebsite';
 import { readLogo } from '../data/logo';
@@ -122,15 +128,17 @@ export function HomeViewV2({ site, scrollToServices, onBookService: book }: Prop
         <p>{c.services_intro}</p>
       </div>
       {loading ? <p role="status">Cargando servicios…</p> : !services.length ? <p>{c.services_empty}</p> :
-        <div className="service-grid">
+        <div className="service-grid treatment-grid">
           {services.map(service => (
-            <button key={service.id} className="treatment" onClick={() => book(service.id)} aria-label={`Reservar ${service.name}`}>
-              <span className="treatment-icon">{renderBeautyIcon(service.icon, 'size-11', service.category)}</span>
-              <span className="service-name">{service.name}</span>
-              <span className="detail">{service.shortDescription || service.description}</span>
-              <span className="duration">
-                <Clock3 size={15} />{service.durationEstimate || (service.duration ? `${service.duration} min` : 'Duración a consultar')}
-                <strong>{service.price ? `${service.price.toLocaleString('es-ES')} €` : 'Precio a consultar'}</strong>
+            <button key={service.id} className="treatment service-card" onClick={() => book(service.id)} aria-label={`Reservar ${service.name}`}>
+              <span className="service-picture"><ServicePhoto service={service} /></span>
+              <span className="service-body">
+                <span className="service-name">{service.name}</span>
+                <span className="detail">{service.shortDescription || service.description}</span>
+                <span className="duration">
+                  <Clock3 size={15} />{service.durationEstimate || (service.duration ? `${service.duration} min` : 'Duración a consultar')}
+                  <strong>{service.price ? `${service.price.toLocaleString('es-ES')} €` : 'Precio a consultar'}</strong>
+                </span>
               </span>
               <span className="service-arrow"><ArrowUpRight size={20} /></span>
             </button>

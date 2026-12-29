@@ -1,4 +1,4 @@
-import { SITE_CONTENT_DEFAULTS, isTheme } from './website.js';
+import { SITE_CONTENT_DEFAULTS, isTheme, validTreatmentPhoto } from './website.js';
 import 'dotenv/config';
 import express from 'express';
 import sqlite3 from 'sqlite3';
@@ -1582,6 +1582,21 @@ app.post('/api/services', requireStaff, async (req, res) => {
     res.json({ success: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Una sustitución rápida de la foto no debe sobrescribir el precio, los horarios
+// ni otros cambios que se hayan guardado desde otra sesión de Staff.
+app.patch('/api/services/:id/photo', requireStaff, async (req, res) => {
+  const photo = req.body?.photo;
+  if (!validTreatmentPhoto(photo)) return res.status(400).json({ error: 'Elige una foto disponible o sube una imagen válida.' });
+  try {
+    const result = await dbRun('UPDATE services SET icon = ?, updatedAt = ? WHERE id = ? AND active = 1',
+      [photo, new Date().toISOString(), req.params.id]);
+    if (!result.changes) return res.status(404).json({ error: 'Este servicio ya no está disponible.' });
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: 'No se pudo actualizar la foto.' });
   }
 });
 

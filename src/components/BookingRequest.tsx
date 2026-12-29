@@ -1,13 +1,14 @@
+import { ServicePhoto } from './ServicePhoto';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Send,
-  CheckCircle2,
-  Calendar,
-  MessageCircle,
-  ChevronDown,
-  AlertCircle,
-  Loader2,
-} from 'lucide-react';
+  PaperPlaneTiltIcon as Send,
+  CheckCircleIcon as CheckCircle2,
+  CalendarBlankIcon as Calendar,
+  WhatsappLogoIcon as MessageCircle,
+  CaretDownIcon as ChevronDown,
+  WarningCircleIcon as AlertCircle,
+  CircleNotchIcon as Loader2
+} from '@phosphor-icons/react';
 import { apiService } from '../data/api';
 
 interface BookingRequestProps {
@@ -16,7 +17,7 @@ interface BookingRequestProps {
   whatsappDigits: string;
 }
 
-type PublicService = { id: string; name: string; active?: number | boolean; duration?: number | null };
+type PublicService = { icon?: string; category?: string; id: string; name: string; active?: number | boolean; duration?: number | null };
 
 const FIELD_CLASS =
   'w-full min-h-12 rounded-xl border border-[var(--line)]/70 bg-white px-4 text-[16px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30';
@@ -338,6 +339,12 @@ export const BookingRequest: React.FC<BookingRequestProps> = ({ setActiveTab, in
                   aria-hidden="true"
                 />
               </div>
+              {selectedService && <div className="mt-2 flex items-center gap-3 rounded-xl bg-[var(--tint)] p-2">
+                <ServicePhoto service={selectedService} className="w-24 shrink-0 aspect-[3/2] rounded-lg object-cover" />
+                <div className="min-w-0 text-sm font-medium">{selectedService.name}
+                  {!!selectedService.duration && <p className="text-xs text-[var(--muted)]">{selectedService.duration} min</p>}
+                </div>
+              </div>}
               {!servicesLoading && services.length === 0 && (
                 <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--accent)]">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

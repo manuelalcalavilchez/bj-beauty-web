@@ -1,5 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BadgePercent, Gift, Instagram, Megaphone, Plus, Save, Trash2, Copy, CheckCircle2, CalendarDays, Wallet, RefreshCw } from 'lucide-react';
+import {
+  SealPercentIcon as BadgePercent,
+  GiftIcon as Gift,
+  InstagramLogoIcon as Instagram,
+  MegaphoneSimpleIcon as Megaphone,
+  PlusIcon as Plus,
+  FloppyDiskIcon as Save,
+  TrashIcon as Trash2,
+  CopyIcon as Copy,
+  CheckCircleIcon as CheckCircle2,
+  CalendarPlusIcon as CalendarDays,
+  WalletIcon as Wallet,
+  ArrowsClockwiseIcon as RefreshCw
+} from '@phosphor-icons/react';
 import { apiService } from '../data/api';
 
 type Section = 'offers' | 'vouchers' | 'campaigns';

@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Check, ExternalLink, Monitor, Smartphone } from 'lucide-react';
+import {
+  CheckIcon as Check,
+  ArrowSquareOutIcon as ExternalLink,
+  MonitorIcon as Monitor,
+  DeviceMobileIcon as Smartphone
+} from '@phosphor-icons/react';
 import { DEFAULT_THEME, THEMES } from '../../website.js';
 import { apiService } from '../data/api';
 import { BettyLogo } from './BettyLogo';
@@ -67,6 +72,6 @@ export function AppearancePanel({ content, logo, whatsapp, onPublished }: Props)
         <Hero theme={selected} content={content} logo={logo} whatsappUrl={whatsapp ? '#' : ''} />
       </div>
     </div>
-    <p className="mt-4 text-xs">Puedes cambiar el logotipo y los iconos en Configuración, y los textos en Contenidos.</p>
+    <p className="mt-4 text-xs">Puedes cambiar el logotipo y las fotos de los servicios en Configuración, y los textos en Contenidos.</p>
   </section>;
 }

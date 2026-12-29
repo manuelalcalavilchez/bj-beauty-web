@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Cookie, X } from 'lucide-react';
+import {
+  CookieIcon as Cookie,
+  XIcon as X
+} from '@phosphor-icons/react';
 import { apiService, CONFIG_UPDATED_EVENT } from '../data/api';
 
 type LegalConfig = { legalTitular?: string; legalNif?: string; legalAddress?: string; legalEmail?: string; legalPhone?: string; legalRegistry?: string; legalCustomNotice?: string; privacyCustomText?: string; cookiesCustomText?: string };
