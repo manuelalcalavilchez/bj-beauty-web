@@ -1,4 +1,5 @@
 import { SITE_CONTENT_DEFAULTS, isTheme, validTreatmentPhoto } from './website.js';
+import { publicSiteOrigin, renderPublicDocument, renderRobots, renderSitemap } from './render-public-home.js';
 import 'dotenv/config';
 import express from 'express';
 import sqlite3 from 'sqlite3';
@@ -2042,12 +2043,44 @@ app.get('/api/health', async (req, res) => {
 // Frontend de produccin: mismo origen que la API, compatible con Cloudflare/EasyPanel.
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  const publicOrigin = publicSiteOrigin(process.env.PUBLIC_SITE_ORIGIN);
+  const shellPath = path.join(distPath, 'index.html');
+  const shell = fs.readFileSync(shellPath, 'utf8');
+  app.get('/robots.txt', (req, res) => res.type('text/plain').send(renderRobots(publicOrigin)));
+  app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(renderSitemap(publicOrigin)));
+
+  // Serve initial, semantically readable HTML for the exact public homepage.
+  // The normal Vite script still mounts the unchanged interactive React app.
+  app.get(['/', '/index.html'], async (req, res) => {
+    if (req.query.preview !== undefined || (req.query.view !== undefined && req.query.view !== 'home')) {
+      res.set('X-Robots-Tag', 'noindex, follow');
+      return res.sendFile(shellPath);
+    }
+    try {
+      const today = madridToday();
+      const [site, config, services, offers, gallery] = await Promise.all([
+        loadSiteContent(),
+        dbGet('SELECT phone, whatsapp, hours FROM salón_config WHERE id = ?', ['main']),
+        dbAll('SELECT id, name, description, shortDescription, duration, price, category, icon, active FROM services WHERE active = 1 ORDER BY sortOrder ASC, name ASC'),
+        dbAll("SELECT id, title, description, badge, discountValue, endDate FROM offers WHERE active = 1 AND showOnHome = 1 AND (startDate IS NULL OR startDate = '' OR startDate <= ?) AND (endDate IS NULL OR endDate = '' OR endDate >= ?) ORDER BY updatedAt DESC", [today, today]),
+        dbAll("SELECT id, title, caption FROM gallery WHERE photoBase64 IS NOT NULL AND photoBase64 <> '' ORDER BY displayOrder ASC")
+      ]);
+      res.set('Cache-Control', 'no-cache');
+      return res.type('html').send(renderPublicDocument(shell, { content: site.content, config: config || {}, services, offers, gallery }, publicOrigin));
+    } catch (error) {
+      // Never replace valid live booking functionality with a failing SEO feature.
+      console.error('Error renderizando portada pública:', error.message);
+      res.set('X-Robots-Tag', 'noindex, follow');
+      return res.sendFile(shellPath);
+    }
+  });
+  app.use(express.static(distPath, { index: false }));
   app.get('*', (req, res) => {
     if (req.path.startsWith('/api/')) {
       return res.status(404).json({ error: 'Ruta API no encontrada' });
     }
-    return res.sendFile(path.join(distPath, 'index.html'));
+    res.set('X-Robots-Tag', 'noindex, follow');
+    return res.sendFile(shellPath);
   });
 }
 

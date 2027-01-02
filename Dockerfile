@@ -11,7 +11,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package*.json ./
-COPY --from=build /app/server.js /app/website.js ./
+COPY --from=build /app/server.js /app/website.js /app/render-public-home.js ./
 COPY --from=build /app/templates ./templates
 COPY --from=build /app/public ./public
 COPY --from=build /app/scripts ./scripts
